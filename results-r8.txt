@@ -1,0 +1,129 @@
+Round 8 validation
+Lean 4.10.0 and Ganak c5445a808a0fb8c032d7717c119be317c58983c2
+Input round 7 archive SHA-256 fd9e490bdf085319b10d8e1635e4942ebb4644069980d61518167b517d0afe7b
+The source-only build and incremental build produced identical direct executables.
+Both source patches were applied and their Lean trees compared against the ZIP.
+
+New algorithms
+The native tests use independent Boolean enumeration, complex projection sums,
+finite-domain products, analytic counts and expected refusals. The prefix tests
+include a fixed search exhaustion boundary and checks for valid answers under
+adaptive budget selection. An adaptive backend can finish with less work than
+an earlier run when a different method fits. The trace below records this.
+
+domaintrace domains 5 pruned 20 permutations 120 tables 0 reused 0 joinHits 0 width 0 peakCells 0 storedCells 0 used 4591
+domaintrace domains 100 pruned 0 permutations 1 tables 3 reused 49 joinHits 98 width 1 peakCells 2 storedCells 7 used 14435
+jointrace tables 3 reused 49 joinHits 98 width 1 peakCells 2 storedCells 7 used 6378
+addtrace nodes 7500 leaves 240 reused 239 applyHits 7021 used 66690337
+2106 checks passed Counter({'add': 850, 'joins': 564, 'domain': 452, 'prefix': 60, 'prefixadd': 60, 'prefixjoins': 60, 'prefixshared': 60})
+allowance 773 spent 746 joins 0 diagrams 1 shared 0
+allowance 774 spent 746 joins 0 diagrams 1 shared 0
+allowance 775 spent 746 joins 0 diagrams 1 shared 0
+Prefix passed directed cases and 1600 random formulas
+
+New strict routes at 50,000 work units per reference file
+The reference answer is the complete tuple from plain search. Counts overlap.
+A decline is permitted. Prefix modes can finish simple cases by propagation.
+joins 13 / 34 circuit_gates color_bits color_onehot color_precolored_vertex_major finite_domains freevars grid grouped_selector_count input_stdin mode0 parity_system placement_latin2 unsat_modes
+domain 15 / 34 circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage finite_domains freevars grid grouped_selector_count input_stdin mode0 parity_system placement_latin2 unsat_modes
+add 33 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights projection_without_tag unsat_modes weight_defaults wmc_rational wpmc_rational
+prefixjoins 14 / 34 circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major finite_domains freevars grid grouped_selector_count input_stdin mode0 parity_system placement_latin2 unsat_modes
+prefixadd 15 / 34 circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage finite_domains freevars grid grouped_selector_count input_stdin mode0 parity_system placement_latin2 unsat_modes
+prefixshared 15 / 34 circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage finite_domains freevars grid grouped_selector_count input_stdin mode0 parity_system placement_latin2 unsat_modes
+
+Earlier regression suites
+models 504189521813376 projections 504189521813376 real 504189521813376 imag 0
+skippedColors 63
+Round 7 checks 3144 {'restartcubes': 1020, 'componentcubes': 520, 'conflictcubes': 520, 'prefix': 620, 'colors': 192, 'symmetry': 120, 'finite': 152}
+4763 checks passed Counter({'bdd': 1160, 'auto': 899, 'control': 769, 'cubes': 644, 'finite': 514, 'bddfront': 389, 'coverage': 386, 'circuit': 1, 'residual': 1})
+1284 signed comparison, set-label and projection checks passed
+Explicit indicator {'dense': 1, 'diagrams': 0, 'searches': 0, 'prefixes': 2, 'blocked': 2, 'hits': 1, 'attempts': 2, 'queries': 3, 'implied': 0, 'overlaps': 0, 'used': 774}
+decisions 0 0 1
+decisions 1 1 2
+decisions 128 1 2
+components 0 0 1
+components 1 1 2
+components 128 1 2
+conflicts 0 0 1
+conflicts 1 0 2
+conflicts 128 0 2
+
+Reference fixture checks (34 files, 37 modes, 1258 comparisons)
+The first experimental auto ordering exceeded the 120 second batch timeout.
+The released ordering tries the new methods after the previous specialized
+methods. The rerun matched all expected weights. The 34 files were already
+covered in round 7. These checks do not measure feature parity or speedup.
+hybrid 34 / 34
+tuned 34 / 34
+distill 34 / 34
+remainder 34 / 34
+blocked 34 / 34
+hyper 34 / 34
+primal 34 / 34
+adaptive 34 / 34
+Upstream counts 272 / 272
+reduce 34 / 34
+cut 34 / 34
+score 34 / 34
+live 34 / 34
+defer 34 / 34
+frontier 34 / 34
+packed 34 / 34
+compact 34 / 34
+Upstream counts 272 / 272
+backbone 34 / 34
+td 34 / 34
+uncached 34 / 34
+luby 34 / 34
+dynamic 34 / 34
+geometric 34 / 34
+guided 34 / 34
+shared 34 / 34
+Upstream counts 272 / 272
+trail 34 / 34
+tiny 34 / 34
+auto 34 / 34
+plain 34 / 34
+pre 34 / 34
+learn 34 / 34
+search 34 / 34
+eliminate 34 / 34
+compose 34 / 34
+cubes 34 / 34
+Upstream counts 340 / 340
+restartcubes 34 / 34
+componentcubes 34 / 34
+conflictcubes 34 / 34
+Upstream counts 102 / 102
+
+Established strict routes and automatic dispatch
+affine 4 / 34 coverage parity_system placement_latin2 unsat_modes
+hamming 3 / 34 project_hamming project_hamming_reversed project_hamming_weights
+control 9 / 34 circuit_gates color_bits color_precolored color_precolored_vertex_major coverage frontier_bucket_count parity_system placement_latin2 unsat_modes
+placement 1 / 34 placement_latin2
+relations 0 / 34
+comparison 2 / 34 color_bits color_precolored_vertex_major
+condition 3 / 34 color_bits color_precolored color_precolored_vertex_major
+tables 30 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored_vertex_major empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights unsat_modes weight_defaults wmc_rational wpmc_rational
+coverage 18 / 34 circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage finite_domains frontier_bucket_count grid grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 unsat_modes weight_defaults wmc_rational
+circuit 12 / 34 arjun_keep_projection circuit_gates color_onehot coverage finite_domains parity_system project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights
+finite 16 / 34 circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage finite_domains freevars frontier_bucket_count grid grouped_selector_count input_stdin mode0 parity_system placement_latin2 unsat_modes
+bdd 33 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights projection_without_tag unsat_modes weight_defaults wmc_rational wpmc_rational
+sweep 31 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights unsat_modes weight_defaults wmc_rational wpmc_rational
+threshold 14 / 34 arjun_keep_projection empty_pwmc grid_proj project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights projection_without_tag wpmc_rational
+residual 32 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights unsat_modes weight_defaults wmc_rational wpmc_rational
+project 33 / 34 arjun_keep_projection bjdefer circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage empty_pwmc finite_domains freevars grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights projection_without_tag unsat_modes weight_defaults wmc_rational wpmc_rational
+Combined strict routes 34 / 34
+Automatic route selection {'route tables': 20, 'route project': 1, 'route control': 5, 'route affine': 4, 'route hamming': 3, 'route bdd': 1}
+
+Round 8 README examples
+models 717897987691852588770249 projections 717897987691852588770249 real 717897987691852588770249 imag 0
+tables 3 reused 49 joinHits 98 width 1 peakCells 2 storedCells 7 used 6378
+models 120 projections 120 real 120 imag 0
+domains 5 pruned 20 permutations 120 tables 0 reused 0 joinHits 0 width 0 peakCells 0 storedCells 0 used 4591
+models 1329227995784915872903807060280344575 projections 4 real 4 imag 0
+nodes 7500 leaves 240 reused 0 applyHits 7021 used 66689330
+models 120 projections 120 real 120 imag 0
+dense 1 diagrams 0 searches 0 prefixes 2 blocked 2 hits 1 attempts 2 queries 3 implied 0 overlaps 0 used 774
+
+Formal verification of the direct counter is deferred.

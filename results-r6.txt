@@ -1,0 +1,90 @@
+Ganak Lean round 6 | 29 December 2026
+Lean 4.10.0, native direct. These are execution checks. Formal soundness is deferred.
+The cumulative patch was built in a separate clean tree. The final addition of shared
+guard conditioning was then rebuilt in that tree, returning 2472 on bjdefer.cnf.
+The two final patches were independently applied and compared with packaged sources.
+
+Expected exact weights from 34 upstream fixtures across 34 CLI presets.
+Some presets are aliases or have fallback. The two affected automatic presets
+were checked again after the last dispatcher change. 1156 / 1156 matched.
+hybrid 34 / 34
+tuned 34 / 34
+distill 34 / 34
+remainder 34 / 34
+blocked 34 / 34
+hyper 34 / 34
+primal 34 / 34
+adaptive 34 / 34
+reduce 34 / 34
+cut 34 / 34
+score 34 / 34
+live 34 / 34
+defer 34 / 34
+frontier 34 / 34
+packed 34 / 34
+compact 34 / 34
+backbone 34 / 34
+td 34 / 34
+uncached 34 / 34
+luby 34 / 34
+dynamic 34 / 34
+geometric 34 / 34
+guided 34 / 34
+shared 34 / 34
+trail 34 / 34
+tiny 34 / 34
+auto 34 / 34
+plain 34 / 34
+pre 34 / 34
+learn 34 / 34
+search 34 / 34
+eliminate 34 / 34
+compose 34 / 34
+cubes 34 / 34
+
+Strict acceptance at 3,000,000 work units per route and fixture.
+241 of 544 attempts returned an answer, all matching plain search for full
+multiplicity, projection count and both weight coordinates. The remaining 303
+declined. The union covers 34 of 34 fixtures. Each accepted fixture is listed.
+Auto selection uses 200,000,000 units. The names count overlapping methods,
+not independent implementations or unique benchmark solves.
+affine 4 / 34 coverage parity_system placement_latin2 unsat_modes
+hamming 3 / 34 project_hamming project_hamming_reversed project_hamming_weights
+control 9 / 34 circuit_gates color_bits color_precolored color_precolored_vertex_major coverage frontier_bucket_count parity_system placement_latin2 unsat_modes
+placement 1 / 34 placement_latin2
+relations 0 / 34
+comparison 2 / 34 color_bits color_precolored_vertex_major
+condition 3 / 34 color_bits color_precolored color_precolored_vertex_major
+tables 30 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored_vertex_major empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights unsat_modes weight_defaults wmc_rational wpmc_rational
+coverage 18 / 34 circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage finite_domains frontier_bucket_count grid grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 unsat_modes weight_defaults wmc_rational
+circuit 12 / 34 arjun_keep_projection circuit_gates color_onehot coverage finite_domains parity_system project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights
+finite 16 / 34 circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage finite_domains freevars frontier_bucket_count grid grouped_selector_count input_stdin mode0 parity_system placement_latin2 unsat_modes
+bdd 33 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights projection_without_tag unsat_modes weight_defaults wmc_rational wpmc_rational
+sweep 31 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights unsat_modes weight_defaults wmc_rational wpmc_rational
+threshold 14 / 34 arjun_keep_projection empty_pwmc grid_proj project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights projection_without_tag wpmc_rational
+residual 32 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights unsat_modes weight_defaults wmc_rational wpmc_rational
+project 33 / 34 arjun_keep_projection bjdefer circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage empty_pwmc finite_domains freevars grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights projection_without_tag unsat_modes weight_defaults wmc_rational wpmc_rational
+Combined strict routes 34 / 34
+Automatic route selection {'route tables': 20, 'route project': 1, 'route control': 5, 'route affine': 4, 'route hamming': 3, 'route bdd': 1}
+
+Direct module tests
+Placement passed 1000 random covers, Latin squares in two encodings and directed checks
+Projected enumeration passed 1536 differential cases, sparse count, equality chain and image cap
+256 grouped sweep comparisons, overlapping images, 130-variable path and limits passed
+72 exhaustive residual comparisons, two components, 256-bit OR with and without projection, boundary 130244 passed
+Circuit differential tests passed, including 1802/2048 random cases counted
+Finite passed 1000 random formulas, 32 signed colorings and directed cases
+
+Structural, label, Hamming and guard oracles including directed declines
+4763 checks passed Counter({'bdd': 1160, 'auto': 899, 'control': 769, 'cubes': 644, 'finite': 514, 'bddfront': 389, 'coverage': 386, 'circuit': 1, 'residual': 1})
+1284 signed comparison, set-label and projection checks passed
+512 signed weighted guard counts and hidden-guard decline passed
+
+Exact arithmetic and C++ diagram replay
+72 polynomials at 3 rational points, 72 modular sums, 7 invalid inputs and Laurent example passed
+--compile-trail cumulative C++ and Lean circuit comparisons 34
+--compile cumulative C++ and Lean circuit comparisons 68
+
+Additional integration runs during development
+{"assignments": 418816, "sat": 198, "unsat": 58, "checks": 2048, "next_seed": 129256, "seconds": 12.78}
+nextSeed=257 {'cases': 256, 'assignments': 137536, 'sat': 243, 'zeroMassSat': 31, 'nonzeroImaginary': 191, 'answers': 1536}

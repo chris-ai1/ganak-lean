@@ -1,0 +1,103 @@
+Ganak Lean round 5 | 29 December 2026
+Lean 4.10.0, native direct. Execution tests only. Formal proofs deferred.
+Both patches were applied independently and compared against the packaged Lean sources.
+
+Reference weights from the upstream CNF comments
+32 presets x 34 fixtures = 1,088 passing comparisons. Some presets are aliases.
+hybrid 34 / 34
+tuned 34 / 34
+distill 34 / 34
+remainder 34 / 34
+blocked 34 / 34
+hyper 34 / 34
+primal 34 / 34
+adaptive 34 / 34
+Upstream counts 272 / 272
+reduce 34 / 34
+cut 34 / 34
+score 34 / 34
+live 34 / 34
+defer 34 / 34
+frontier 34 / 34
+packed 34 / 34
+compact 34 / 34
+Upstream counts 272 / 272
+backbone 34 / 34
+td 34 / 34
+uncached 34 / 34
+luby 34 / 34
+dynamic 34 / 34
+geometric 34 / 34
+guided 34 / 34
+shared 34 / 34
+Upstream counts 272 / 272
+trail 34 / 34
+tiny 34 / 34
+auto 34 / 34
+plain 34 / 34
+pre 34 / 34
+learn 34 / 34
+search 34 / 34
+eliminate 34 / 34
+Upstream counts 272 / 272
+
+Binary minimization switch and deferred backjumping on bjdefer.cnf
+All four runs have 2472 models. Decisions can increase with minimization.
+256 configured answers correct
+defer=0 binary=0 590 decisions, 0 removed
+defer=0 binary=1 545 decisions, 20 removed
+defer=1 binary=0 461 decisions, 0 removed
+defer=1 binary=1 510 decisions, 37 removed
+
+Native CLI comparisons
+920 table and fallback cases passed
+{"assignments": 2385984, "learned": 256, "restarts": 65, "jumps": 49, "preserved": 43, "vivified": 43, "removed": 15, "evictions": 346, "definitions": 4, "configured": 96, "hybrid": 24, "next_seed": 9912324, "seconds": 12.38}
+replay calls 113 replays 0 skippedPins 0 entries 1 decisions 1 splits 0 conflicts 0 learned 0 binaryTried 0 binaryRemoved 0 jumps 0 restarts 0 vivified 0 trimmed 0 reductions 0 removed 0 locked 0 retries 0 discarded 0 preserved 0 pruned 0 hits 23 evictions 0 peak 2 used 1458
+{"calls": 2601, "learned": 9, "hits": 531, "replays": 4, "restarts": 0, "next_seed": 129020, "seconds": 5.31}
+--compile-trail cumulative C++ and Lean circuit comparisons 34
+--compile cumulative C++ and Lean circuit comparisons 68
+
+Lean module checks during integration
+Binary minimization passed 32768 semantic checks, removed 38912 literals
+directed checks passed
+passed { cases := 256, steps := 1530, jumps := 18, restarts := 74, learned := 324, undos := 102 }
+directed reduction checks passed
+passed { cases := 256,
+  checks := 1307,
+  learned := 343,
+  removed := 13,
+  reductions := 178,
+  locked := 27,
+  restarts := 34,
+  jumps := 11 }
+Advanced passed directed cases and 512 random formulas
+Asymmetric passed directed budgets, width 128, 4096 subsets, 512 mixed cases (397 changed)
+1 repeated pins, 2 pin checks avoided, 41 work
+2 repeated pins, 3 pin checks avoided, 42 work
+16 repeated pins, 17 pin checks avoided, 56 work
+128 repeated pins, 129 pin checks avoided, 168 work
+2048 repeated pins, 2049 pin checks avoided, 2088 work
+directed replay, reset, forced flip and budget checks passed
+passed { cases := 24,
+  fresh := 264,
+  cores := 72,
+  declines := 203,
+  bounded := 109,
+  replays := 40,
+  restarts := 0,
+  learned := 73,
+  hits := 30 }
+
+Detailed bjdefer.cnf traces with binary minimization enabled
+trace
+models 2472 projections 2472 real 2472 imag 0
+decisions 545 splits 34 conflicts 248 learned 248 binaryTried 248 binaryRemoved 20 jumps 54 restarts 2 vivified 0 trimmed 0 reductions 0 removed 0 locked 0 retries 157 discarded 59 preserved 0 pruned 0 hits 163 evictions 0 peak 18 used 568015
+defertrace
+models 2472 projections 2472 real 2472 imag 0
+decisions 510 splits 18 conflicts 239 learned 239 binaryTried 239 binaryRemoved 37 jumps 54 restarts 2 vivified 0 trimmed 0 reductions 0 removed 0 locked 0 retries 119 discarded 22 preserved 26 pruned 19 hits 93 evictions 0 peak 18 used 466028
+tunedtrace
+models 2472 projections 2472 real 2472 imag 0
+decisions 637 splits 24 conflicts 247 learned 247 binaryTried 247 binaryRemoved 12 jumps 57 restarts 14 vivified 165 trimmed 228 reductions 15 removed 165 locked 66 retries 118 discarded 39 preserved 51 pruned 40 hits 169 evictions 0 peak 17 used 1098284
+reducetrace
+models 2472 projections 2472 real 2472 imag 0
+decisions 737 splits 20 conflicts 427 learned 427 binaryTried 427 binaryRemoved 62 jumps 87 restarts 3 vivified 0 trimmed 0 reductions 213 removed 418 locked 572 retries 180 discarded 16 preserved 64 pruned 55 hits 85 evictions 0 peak 20 used 899580

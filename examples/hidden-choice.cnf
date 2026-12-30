@@ -1,0 +1,6 @@
+c One hidden variable can satisfy either row. The visible pair cannot be all false.
+c Expected models 4 projections 3 real 3 imag 0
+p cnf 3 2
+c p show 2 3 0
+1 2 0
+-1 3 0

@@ -1,0 +1,8 @@
+c Hidden 3 is an AND gate. Hidden 4 is free on one input branch.
+c Expected models 6 projections 4 real 4 imag 0
+p cnf 4 4
+c p show 1 2 0
+-1 -2 3 0
+1 -3 0
+2 -3 0
+-1 4 0

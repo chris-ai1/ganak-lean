@@ -1,0 +1,7 @@
+c Residual clauses differ by polarity and by the number of free variables.
+c Expected models 120 projections 120 real 120 imag 0
+p cnf 8 4
+1 2 3 0
+-1 -4 -5 0
+-1 6 0
+-1 7 0

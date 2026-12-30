@@ -1,0 +1,87 @@
+Ganak Lean | Recovered round 4 | 29 December 2026
+Lean 4.10.0, native direct. These are execution checks, with proofs deferred.
+
+The extracted tree built successfully with lake build direct Direct.Precheck.
+After the final large-input parser change the extracted tree was rebuilt
+incrementally and its solver sources compared with the packaged sources.
+git apply --check passed against c5445a808a0fb8c032d7717c119be317c58983c2.
+
+Reference weights from 34 unmodified CNFs, 31 presets (shared and search
+are aliases). All inputs are below the 65,536-byte parser shortcut.
+hybrid 34 / 34
+tuned 34 / 34
+distill 34 / 34
+remainder 34 / 34
+blocked 34 / 34
+hyper 34 / 34
+primal 34 / 34
+adaptive 34 / 34
+reduce 34 / 34
+cut 34 / 34
+score 34 / 34
+live 34 / 34
+defer 34 / 34
+frontier 34 / 34
+packed 34 / 34
+compact 34 / 34
+backbone 34 / 34
+td 34 / 34
+uncached 34 / 34
+luby 34 / 34
+dynamic 34 / 34
+geometric 34 / 34
+guided 34 / 34
+shared 34 / 34
+trail 34 / 34
+tiny 34 / 34
+auto 34 / 34
+plain 34 / 34
+pre 34 / 34
+learn 34 / 34
+search 34 / 34
+Upstream counts 1054 / 1054
+
+Backjump fixture, 200000000 work allowance
+trace
+models 2472 projections 2472 real 2472 imag 0
+decisions 590 splits 18 conflicts 261 learned 261 jumps 60 restarts 2 vivified 0 trimmed 0 reductions 0 removed 0 locked 0 retries 167 discarded 58 preserved 0 pruned 0 hits 154 evictions 0 peak 18 used 584108
+defertrace
+models 2472 projections 2472 real 2472 imag 0
+decisions 461 splits 21 conflicts 241 learned 241 jumps 46 restarts 2 vivified 0 trimmed 0 reductions 0 removed 0 locked 0 retries 118 discarded 18 preserved 28 pruned 21 hits 72 evictions 0 peak 18 used 463704
+tunedtrace
+models 2472 projections 2472 real 2472 imag 0
+decisions 597 splits 28 conflicts 222 learned 222 jumps 46 restarts 14 vivified 173 trimmed 245 reductions 13 removed 107 locked 59 retries 106 discarded 29 preserved 36 pruned 30 hits 176 evictions 0 peak 15 used 1037255
+reducetrace
+models 2472 projections 2472 real 2472 imag 0
+decisions 712 splits 20 conflicts 414 learned 414 jumps 84 restarts 3 vivified 0 trimmed 0 reductions 207 removed 409 locked 525 retries 177 discarded 14 preserved 61 pruned 54 hits 78 evictions 0 peak 20 used 871650
+
+C++ structural scans, clean-node checks and weighted Lean replay
+--compile-trail cumulative C++ and Lean circuit comparisons 34
+--compile cumulative C++ and Lean circuit comparisons 68
+
+Independent bounded oracles and final input stress tests
+1024 enumerated parity systems passed
+9 large-file parser regressions passed
+remainder passed 300000 clauses, 0 projection IDs, 0.492s
+remainder passed 300000 clauses, 500000 projection IDs, 1.017s
+hybrid passed 300000 clauses, 500000 projection IDs, 0.598s
+compact passed 300000 clauses, 500000 projection IDs, 0.593s
+shared passed 300000 clauses, 500000 projection IDs, 0.756s
+cut passed 300000 clauses, 500000 projection IDs, 0.552s
+plain passed 300000 clauses, 500000 projection IDs, 0.488s
+Blocked-clause checks passed 32768
+
+The 300,000-row remainder case timed out after 120 seconds before run
+compression was added. These timings are local observations under varying
+load. They should not be used to predict general solver performance.
+
+Additional checks during reconstruction, before the final parser change
+- 10,240 structured answers across 2,048 generated CNFs.
+- 3,008 restart guard configurations, including 752 with restarts disabled.
+- 1,344 incremental cube queries and 2,601 resident assumption calls.
+- 1,024 random probe cases and directed duplicate and conflicting units.
+- 1,024 simple graphs on five vertices for ordering and 200 hypergraph checks.
+- 14,880 count comparisons in stress_shared.py, seeds 129000 through 129991.
+  Modes hybrid,tunedtrace,distilltrace,blocked,hyper,adaptive,reduce,live,compact,backbone,auto,plain,pre,learn,search.
+  The final cumulative oracle record follows.
+{"assignments": 1671648, "sat": 747, "unsat": 245, "checks": 14880, "tunedtrace_conflicts": 2482, "tunedtrace_learned": 2237, "tunedtrace_jumps": 264, "tunedtrace_restarts": 1, "tunedtrace_vivified": 3, "tunedtrace_trimmed": 3, "tunedtrace_reductions": 0, "tunedtrace_removed": 0, "tunedtrace_discarded": 147, "tunedtrace_preserved": 705, "tunedtrace_pruned": 660, "tunedtrace_hits": 290, "distilltrace_conflicts": 2469, "distilltrace_learned": 2224, "distilltrace_jumps": 257, "distilltrace_restarts": 77, "distilltrace_vivified": 214, "distilltrace_trimmed": 263, "distilltrace_reductions": 0, "distilltrace_removed": 0, "distilltrace_discarded": 180, "distilltrace_preserved": 713, "distilltrace_pruned": 647, "distilltrace_hits": 308, "next_seed": 129992, "seconds": 116.1}

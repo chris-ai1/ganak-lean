@@ -1,0 +1,409 @@
+Ganak Lean Round 9
+29 December 2026
+Lean 4.10.0, x86-64 Linux. The runtime of direct uses plain Lean with the
+existing Lake configuration. Python is used for independent tests. Neither
+a C++ solver nor an external SAT library is linked into the counter.
+
+Reference revision c5445a808a0fb8c032d7717c119be317c58983c2
+Parent Ganak-Lean-Round8.zip
+SHA-256 aa4036e3569ba56a9df98a2a903062a0997878ffa46ab2a0888ad41301eade94
+
+Interpretation
+A check can include a deliberate refusal. The counts for independent methods
+overlap. The number of modes, success on these particular tests and percentage
+of upstream behavior implemented are different quantities. No comprehensive
+parity percentage or speed comparison is inferred here. The direct counter
+is experimental. Tests provide empirical evidence. Soundness proofs and
+performance tuning are deferred.
+
+New targeted tests
+All commands in this report run from lean/ after lake build direct Direct.Precheck.
+
+
+python3 test_search9.py
+Component dispatch 2 accepted after decisions
+Forced literals 2
+Cofactors {'samples': 7, 'candidates': 7, 'forced': 0, 'conflicts': 3, 'unsat': 0,
+    'sampleWork': 883, 'prefixes': 3, 'hits': 2, 'implied': 1, 'blocked': 5, 'queries': 4,
+    'used': 2757}
+20 command checks passed
+
+python3 test_examples9.py
+wordtrace models 12 projections 12 real 12 imag 0
+labeltrace models 576 projections 576 real 576 imag 0
+transfertrace models 576 projections 576 real 576 imag 0
+anchortrace models 12 projections 12 real 12 imag 0
+selectortrace models 2 projections 2 real 2 imag 0
+momenttrace models 2 projections 2 real 2 imag 0
+requesttrace models 4 projections 3 real 3 imag 0
+septrace models 4 projections 3 real 3 imag 0
+determinedtrace models 6 projections 4 real 4 imag 0
+cofactortrace models 120 projections 120 real 120 imag 0
+commontrace models 2 projections 2 real 2 imag 0
+quadtrace models 2016 projections 2016 real 2016 imag 0
+distancetrace models 18 projections 11 real 197/81 imag -451/81
+dispatchtrace models 610 projections 610 real 610 imag 0
+harvesttrace models 610 projections 610 real 610 imag 0
+hulltrace models 12 projections 12 real 12 imag 0
+16 example traces passed
+
+python3 test_determined9.py --count 1024
+1026 checks passed, 499 promotions on random cases including 467 partial supports
+
+python3 test_labels9.py --count 384
+cells 25 labels 5 attempts 18 nodes 1630 placements 600 joins 36720 peak 2040 used 610890
+cells 25 labels 5 attempts 1 nodes 1630 placements 600 joins 36720 peak 2040 used 555002
+399 whole-label checks passed
+
+python3 test_coverage9.py --count 128
+requesttrace blocks 300 rows 200 supports 100 guards 200 lanes 1 peak 2 choices 600 families 0
+    alternatives 0 used 24401
+requesttrace blocks 3 rows 2 supports 2 guards 0 lanes 2 peak 3 choices 6 families 1
+    alternatives 2 used 574
+checked 96
+Coverage and restart checks passed 519
+
+python3 test_hulls9.py --count 256
+momenttrace rows 64 classes 2 terms 1089 options 5 used 28064
+hulltrace pairs 4 bridges 2 hulls 2 intersections 8 cached 14 peak 3 used 388
+Hull and moment checks passed 945
+
+python3 test_circuit9.py
+230 circuit9 CLI cases passed
+
+python3 test_relations9.py
+Round 9 relations 1454 cases {'optional_declined': 60, 'optional': 120, 'anchor': 1112,
+    'transfer': 122, 'declines': 21, 'mutations_declined': 115, 'mutations': 125, 'graphs':
+    576, 'graphs_declined': 24}
+
+python3 test_words9.py
+ordered-word tests passed
+
+lake env lean --run TestCofactors.lean 512
+512 joint backbone, signed permutation and cofactor comparisons, 656 forced literals including
+    directed example
+
+lake env lean --run TestComponents.lean 1024
+1024 random component checks, 966 attempts, 436 accepted, 309 after decisions
+
+lake env lean --run TestLedger.lean 500
+Ledger directed cases and 104976 assignment/cover checks passed
+500 random cases from 1, restarts 847, images 38, extensions 36, merged 234, forced 259,
+    fragments 91
+
+Extended development pass with the same restart logic before the disabled-restart budget fix.
+lake env lean --run TestLedger.lean 20000 1001
+Ledger directed cases and 104976 assignment/cover checks passed
+20000 random cases from 1001, restarts 35292, images 1816, extensions 1446, merged 9005,
+    forced 10866, fragments 3652
+
+python3 test_binary9.py
+All subsets of the twelve non-tautological binary clauses on three variables.
+One plain and one priced input per formula, with a rotating projection mask.
+4096 formulas, 57344 calls, 50571 accepted exact answers {'cofactors': 4096, 'common': 8192,
+    'separator': 8192, 'dispatch': 8192, 'harvest': 8192, 'quadratic': 2752, 'requests': 4095,
+    'distance': 3500, 'determined': 3333, 'selectors': 27}
+
+Earlier independent campaign on ten methods during development.
+python3 test_cross9.py --seed 919000 --count 8192 --modes selectors,requests,moments,hulls,separator,quadratic,distance,anchor,transfer,harvest
+Seed 919000, inputs 8192, accepted answers 34984
+  method             accepted    declined
+  anchor                   13        8179
+  distance               7173        1019
+  harvest                8192           0
+  hulls                     0        8192
+  moments                  99        8093
+  quadratic              3377        4815
+  requests               7807         385
+  selectors               118        8074
+  separator              8192           0
+  transfer                 13        8179
+
+Earlier regression suites
+python3 test_structural6.py
+4763 checks passed Counter({'bdd': 1160, 'auto': 899, 'control': 769, 'cubes': 644, 'finite':
+    514, 'bddfront': 389, 'coverage': 386, 'circuit': 1, 'residual': 1})
+python3 test_relations6.py
+1284 signed comparison, set-label and projection checks passed
+python3 test_round7.py
+Round 7 checks 3144 {'restartcubes': 1020, 'componentcubes': 520, 'conflictcubes': 520,
+    'prefix': 620, 'colors': 192, 'symmetry': 120, 'finite': 152}
+python3 test_round8.py
+2106 checks passed Counter({'add': 850, 'joins': 564, 'domain': 452, 'prefix': 60,
+    'prefixadd': 60, 'prefixjoins': 60, 'prefixshared': 60})
+
+Review findings and regressions
+Repeated positive clauses could hide a valid compact capacity layout. The
+decoder retries on the distinct set. An empty clause could disappear during
+label component recovery. The corrected route closes it as a contradiction
+and verifies that every scope is visited. Both cases are in test_labels9.py.
+
+The original component callback spent too much work on the 70-variable
+backjump fixture. Its bounded policy now returns 2472. Symmetry discovery
+could also consume budget when cube restarts were disabled. test_search9.py
+checks a 32-coordinate cycle under the tight 41000-unit allowance with both
+commands. The two counts agree at 294294531. The cofactor path checks the
+variable bound before allocating the projection mask.
+
+Timing limits are separate from logical checks. Some development runs hit
+external time limits, including a general search on the five-driver case.
+The ordered-word solver and the independent rank oracle gave 6436 there.
+Both tested clause orders for the 48-bit threshold network returned the
+same exact counts with more wall time. No benchmark claim follows.
+
+Random campaign during integration across all 16 new modes.
+python3 test_cross9.py --seed 920000 --count 2048
+Seed 920000, inputs 2048, accepted answers 15274
+  method             accepted    declined
+  anchor                    3        2045
+  cofactors               772        1276
+  common                 2048           0
+  determined              636        1412
+  dispatch               2048           0
+  distance               1801         247
+  harvest                2048           0
+  hulls                     0        2048
+  labels                   11        2037
+  moments                  21        2027
+  quadratic              1857         191
+  requests               1954          94
+  selectors                24        2024
+  separator              2048           0
+  transfer                  3        2045
+  words                     0        2048
+
+Dense capacity boundary
+python3 test_label_limits9.py --size 64
+64 models 2 projections 2 real 2 imag 0 cells 64 labels 64 attempts 1 nodes 254 placements 190
+    joins 66 peak 2 used 2826351
+
+python3 test_edges9.py --count 300 --fuel 5000000
+Contradictory inputs, equivalent edits and seeded mutations. A decline is
+allowed for bounded strict methods. The general routes must give an answer.
+5496 attempts, 2962 accepted exact answers {'words': 2, 'labels': 95, 'transfer': 28,
+    'anchor': 84, 'selectors': 58, 'moments': 58, 'requests': 274, 'separator': 306,
+    'determined': 6, 'cofactors': 306, 'common': 306, 'quadratic': 153, 'distance': 306,
+    'dispatch': 306, 'harvest': 306, 'hulls': 2, 'auto': 300, 'placement': 66}
+
+Final executable, additional seed
+python3 test_cross9.py --count 512 --seed 995000
+Seed 995000, inputs 512, accepted answers 3841
+  method             accepted    declined
+  anchor                    3         509
+  cofactors               192         320
+  common                  512           0
+  determined              161         351
+  dispatch                512           0
+  distance                448          64
+  harvest                 512           0
+  hulls                     0         512
+  labels                    4         508
+  moments                  11         501
+  quadratic               471          41
+  requests                489          23
+  selectors                11         501
+  separator               512           0
+  transfer                  3         509
+  words                     0         512
+
+Reference fixtures on the updated executable
+python3 test_routes9.py
+The strict routes have 200000 units apiece. The three general modes use
+200000000. All returned summaries below were compared with plain, including
+full and projected counts and both rational components of the mass.
+words 0 / 34
+anchor 0 / 34
+transfer 0 / 34
+distance 26 / 34 arjun_keep_projection circuit_gates color_bits color_onehot
+    color_precolored_vertex_major finite_domains grid_proj grouped_selector_count input_stdin
+    mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness
+    project_enum_zero project_hamming project_hamming_reversed project_hamming_weights
+    project_threshold project_threshold_reversed project_threshold_weights unsat_modes
+    weight_defaults wmc_rational wpmc_rational
+hulls 1 / 34 grouped_selector_count
+moments 1 / 34 unsat_modes
+selectors 2 / 34 unsat_modes wmc_rational
+requests 31 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored
+    color_precolored_vertex_major coverage finite_domains frontier_bucket_count grid grid_proj
+    grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum
+    project_enum_witness project_enum_zero project_hamming project_hamming_reversed
+    project_hamming_weights project_threshold project_threshold_reversed
+    project_threshold_weights projection_without_tag unsat_modes weight_defaults wmc_rational
+    wpmc_rational
+separator 25 / 34 arjun_keep_projection circuit_gates color_bits color_precolored_vertex_major
+    coverage empty_pwmc finite_domains freevars grouped_selector_count input_stdin mode0 mode1
+    parity_system placement_latin2 project_enum project_enum_witness project_enum_zero
+    project_threshold project_threshold_reversed project_threshold_weights
+    projection_without_tag unsat_modes weight_defaults wmc_rational wpmc_rational
+quadratic 16 / 34 arjun_keep_projection circuit_gates finite_domains input_stdin mode0 mode1
+    parity_system project_enum project_enum_witness project_threshold
+    project_threshold_reversed project_threshold_weights unsat_modes weight_defaults
+    wmc_rational wpmc_rational
+labels 1 / 34 placement_latin2
+determined 7 / 34 project_enum_witness project_hamming project_hamming_reversed
+    project_hamming_weights project_threshold project_threshold_reversed
+    project_threshold_weights
+cofactors 16 / 34 circuit_gates color_bits color_onehot color_precolored
+    color_precolored_vertex_major coverage finite_domains freevars frontier_bucket_count grid
+    grouped_selector_count input_stdin mode0 parity_system placement_latin2 unsat_modes
+common 32 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored
+    color_precolored_vertex_major coverage empty_pwmc finite_domains freevars
+    frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1
+    parity_system placement_latin2 project_enum project_enum_witness project_enum_zero
+    project_hamming project_hamming_reversed project_hamming_weights project_threshold
+    project_threshold_reversed project_threshold_weights unsat_modes weight_defaults
+    wmc_rational wpmc_rational
+Matched 158 strict answers on 33 distinct fixtures at 200000 per method
+dispatch 34 full summaries match plain
+harvest 34 full summaries match plain
+auto 34 full summaries match plain
+
+Reference weights on the final source
+python3 test_upstream.py followed by one or more modes below. One batch
+exceeded the 120 second external timeout during the rerun. Its nine modes
+were replayed with 600 seconds per batch and unchanged 200000000 solver fuel.
+hybrid tuned distill remainder blocked hyper primal adaptive reduce cut score live defer
+    frontier packed compact backbone td uncached luby dynamic geometric guided shared trail
+    tiny auto plain pre learn search eliminate compose cubes restartcubes componentcubes
+    conflictcubes dispatch harvest
+All 39 modes matched 34 expected reference weights apiece, 1326 / 1326.
+
+Additional native regression passes
+lake env lean --run TestDynamic.lean 256
+lake env lean --run TestPlacement.lean 500
+lake env lean --run TestPrefix.lean 512
+python3 test_partitions7.py
+python3 test_routes6.py
+python3 test_routes8.py
+These checks passed. The optional bulk tests have longer wall times on
+busy systems. Work counters are internal estimates, not time units.
+
+Package verification
+The two patches apply independently. round9.patch targets the Round 8
+distribution. direct.patch targets the upstream revision named above.
+Each reproduced the packaged Lean tree. The 34 reference fixtures and all
+Round 8 source files are present. Certify sources, Main.lean, the toolchain
+and the Lake configuration are unchanged from Round 8.
+
+Clean build and replay
+lake build direct Direct.Precheck
+All packaged Lean and Python sources were checked byte for byte against
+the clean tree. The direct executable passed the public command tests,
+the 16 example traces, 399 placement tests, the 512-input random campaign
+with seed 995000, TestComponents 1024, TestCofactors 512 and TestLedger 1000.
+
+Both builds produced the same direct binary. Its SHA-256 on this host was
+1901fe0930c1378e4e953f459ef800678df99d51c448733b4e732d4b517a94fc
+
+The unchanged Certify checker also built with lake build.
+
+Short test driver
+python3 test_round9.py
+Round 9 checks passed (5 Python, 1 Lean)
+
+Direct callback localization
+lake env lean --run TestLocalized.lean
+The host uses descending even indices and unrelated prices on other
+coordinates. Only the outer result applies the original global scale.
+words full 12 projected 12
+labels full 576 projected 576
+transfer full 576 projected 576
+anchor full 12 projected 12
+selectors full 2 projected 2
+moments full 2 projected 2
+cofactors full 120 projected 120
+common full 2 projected 2
+quadratic full 2016 projected 2016
+hulls full 12 projected 12
+requests full 4 projected 3
+separator full 4 projected 3
+determined full 6 projected 4
+distance full 18 projected 11
+14 component methods passed
+
+Scope of the checks
+These results combine development tests and final reruns. The summary
+for test_edges9.py reports the complete 5-million-unit pass. A separate
+optional run at 400 million units per call was stopped while still in
+progress. Its partial results are excluded. The higher limit can invoke
+more expensive subroutines, so the smaller-budget pass gives no conclusion
+about completion under the larger allowance.
+
+The ordered-word, anchor and transfer routes had no successes on the small
+reference collection at 200000 units. The constructed examples and targeted
+suites exercise those three methods separately. The compact subset of
+fixtures does not establish a behavioral parity percentage.
+
+Independent C++ diagram validation
+python3 test_cpp.py
+The bundled C++ checker read both sets of diagrams emitted by Lean. The
+Lean weighted reader was compared with the original answer on each input.
+This validates the diagrams, not complete C++ solver parity.
+--compile-trail cumulative C++ and Lean circuit comparisons 34
+--compile cumulative C++ and Lean circuit comparisons 68
+
+python3 test_fields6.py
+72 polynomials at 3 rational points, 72 modular sums, 7 invalid inputs and Laurent example passed
+
+The clean-build rerun of test_binary9.py returned the same acceptance totals.
+
+The final clean tree also passed lake build. Existing unused-variable warnings in Certify remain.
+
+Additional clean-tree tests
+TestAnchor.lean
+Anchor passed 160 exhaustive pricing comparisons and the 64-label boundary
+TestTransfer.lean
+Transfer passed 55 exhaustive matching comparisons and reversed columns
+TestQuadratic.lean
+quadratic all 2048 forms, 239/240 weighted circuits, 362/500 random
+TestQuadraticRank.lean
+rank 200 exact systems and 2 closed forms on 800 Boolean roots
+TestDistance.lean
+distance 16 centers, 16 threshold tests, 160/200 random
+TestSeparator.lean
+separator 360 general, 239 tight, 64 forced families, 32 hidden collisions, separator cuts=2
+    blocks=37 width=1 trials=1 families=2 work=2143
+TestWords.lean
+word gates and rank multiplicities passed
+
+Round 8 to Round 9 recognition comparison
+python3 compare_round9.py PATH_TO_ROUND_8_DIRECT --fuel 200000
+The two versions have 20 and 34 registered structural methods respectively.
+Each method gets the same individual fuel allowance. The later version can
+therefore spend more total work. The first collection uses reference CNFs,
+the second uses the new examples. This is a recognition comparison with
+overlapping methods. It does not measure speed or production coverage.
+
+34 inputs at 200000 per mode
+Round 8 33 distinct, 295 accepted mode/input pairs
+Round 9 33 distinct, 453 accepted mode/input pairs
+Newly covered [] lost [] neither ['bjdefer']
+Shared modes 0 acceptance changes
+
+Final clean build, same 2048 formulas after the empty-clause correction
+python3 test_cross9.py --seed 920000 --count 2048
+The labels route now handles ten more contradictory inputs. They already
+had answers through other routes, so the unique solved total is unchanged.
+Seed 920000, inputs 2048, accepted answers 15284
+  method             accepted    declined
+  anchor                    3        2045
+  cofactors               772        1276
+  common                 2048           0
+  determined              636        1412
+  dispatch               2048           0
+  distance               1801         247
+  harvest                2048           0
+  hulls                     0        2048
+  labels                   21        2027
+  moments                  21        2027
+  quadratic              1857         191
+  requests               1954          94
+  selectors                24        2024
+  separator              2048           0
+  transfer                  3        2045
+  words                     0        2048
+
+The short test driver completed. The extended driver was also used for
+a partial replay through the 2048-input differential comparison and the
+word suite. The later suites were tested individually. No result here
+assumes a single uninterrupted run of the extended driver.

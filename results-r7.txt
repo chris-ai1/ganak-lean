@@ -1,0 +1,129 @@
+Ganak Lean round 7 validation
+Lean 4.10.0, Ganak baseline c5445a808a0fb8c032d7717c119be317c58983c2
+Round 6 input SHA-256 5c6bf7724857d632cf6c877db54c523d2d2ff3e81673255b3f6544dfde787cce
+
+A fresh source-only tree built direct and Direct.Precheck successfully.
+The incremental and clean builds produced identical native direct executables.
+Both source patches were applied separately and compared against the packaged Lean tree.
+
+Fixture suite
+All 34 reference fixtures matched their expected exact weights under 37 modes,
+including restartcubes, componentcubes and conflictcubes. These are repeated
+runs on the same fixtures, 1258 checks in total. The original structural
+routes already covered all 34 files collectively in round 6. The suite
+cannot measure an increase in unique solved files or C++ feature parity.
+
+hybrid 34 / 34
+tuned 34 / 34
+distill 34 / 34
+remainder 34 / 34
+blocked 34 / 34
+hyper 34 / 34
+primal 34 / 34
+adaptive 34 / 34
+Upstream counts 272 / 272
+reduce 34 / 34
+cut 34 / 34
+score 34 / 34
+live 34 / 34
+defer 34 / 34
+frontier 34 / 34
+packed 34 / 34
+compact 34 / 34
+Upstream counts 272 / 272
+backbone 34 / 34
+td 34 / 34
+uncached 34 / 34
+luby 34 / 34
+dynamic 34 / 34
+geometric 34 / 34
+guided 34 / 34
+shared 34 / 34
+Upstream counts 272 / 272
+trail 34 / 34
+tiny 34 / 34
+auto 34 / 34
+plain 34 / 34
+pre 34 / 34
+learn 34 / 34
+search 34 / 34
+eliminate 34 / 34
+compose 34 / 34
+cubes 34 / 34
+Upstream counts 340 / 340
+restartcubes 34 / 34
+componentcubes 34 / 34
+conflictcubes 34 / 34
+Upstream counts 102 / 102
+
+New solver checks
+The signed comparison generator tests every accepted answer against exhaustive
+counting. Unsupported random formulas can decline. The grid family, signed
+renamings, budget boundaries and broken-symmetry rejection have directed tests.
+The prefix suite includes 243 disjoint prefixes followed by the closing UNSAT
+query. Dynamic tests include projected complex prices, empty scopes, backjump
+replay, cumulative counts and restart caps. The native round 7 tests include
+expected refusals, permuted palettes, an inconsistent cycle and a 64-color star.
+
+2x3 { classes := 7, signs := 1, swaps := 3, nodes := 10, representatives := 5, used := 16539 }
+3x3 { classes := 15, signs := 1, swaps := 2, nodes := 79, representatives := 40, used := 24794 }
+3x4 { classes := 27, signs := 1, swaps := 3, nodes := 149, representatives := 75, used := 91497 }
+2x6 { classes := 31, signs := 1, swaps := 5, nodes := 55, representatives := 28, used := 1263895 }
+Signed comparisons passed 142/512 random certificates
+Direct.Dynamic.Trigger.decisions cubeRestarts 14 cubeSplits 41 completed 42 dead 0 replays 0 peakPending 13 rolledBack 53 carried 9 warm 0 lookups 41 decisions 41 splits 0 conflicts 0 learned 0 binaryTried 0 binaryRemoved 0 jumps 0 restarts 0 vivified 0 trimmed 0 reductions 0 removed 0 locked 0 retries 0 discarded 0 preserved 0 pruned 0 hits 0 evictions 0 peak 7 used 4185
+Direct.Dynamic.Trigger.components cubeRestarts 14 cubeSplits 41 completed 42 dead 0 replays 0 peakPending 13 rolledBack 53 carried 9 warm 0 lookups 41 decisions 41 splits 0 conflicts 0 learned 0 binaryTried 0 binaryRemoved 0 jumps 0 restarts 0 vivified 0 trimmed 0 reductions 0 removed 0 locked 0 retries 0 discarded 0 preserved 0 pruned 0 hits 0 evictions 0 peak 7 used 4185
+conflict cubeRestarts 1 cubeSplits 13 completed 14 dead 1 replays 1 peakPending 7 rolledBack 0 carried 1 warm 1 lookups 27 decisions 15 splits 0 conflicts 1 learned 1 binaryTried 1 binaryRemoved 0 jumps 0 restarts 0 vivified 0 trimmed 0 reductions 0 removed 0 locked 0 retries 0 discarded 0 preserved 0 pruned 0 hits 12 evictions 0 peak 8 used 2074
+3000 random inputs, 4468 cube restarts, 1875 with models, 2711 replays, 455 cache hits
+Prefix passed directed cases and 1600 random formulas
+Finite passed 1000 random formulas, 32 signed colorings and directed cases
+models 504189521813376 projections 504189521813376 real 504189521813376 imag 0
+skippedColors 63
+Round 7 checks 3144 {'restartcubes': 1020, 'componentcubes': 520, 'conflictcubes': 520, 'prefix': 620, 'colors': 192, 'symmetry': 120, 'finite': 152}
+
+CLI indicator and restart settings (trigger, limit, restarts, completed)
+Explicit indicator {'prefixes': 2, 'blocked': 2, 'hits': 1, 'attempts': 2, 'queries': 3, 'implied': 0, 'overlaps': 0, 'used': 639}
+decisions 0 0 1
+decisions 1 1 2
+decisions 128 1 2
+components 0 0 1
+components 1 1 2
+components 128 1 2
+conflicts 0 0 1
+conflicts 1 0 2
+conflicts 128 0 2
+
+Additional structural and relation regressions
+4763 checks passed Counter({'bdd': 1160, 'auto': 899, 'control': 769, 'cubes': 644, 'finite': 514, 'bddfront': 389, 'coverage': 386, 'circuit': 1, 'residual': 1})
+1284 signed comparison, set-label and projection checks passed
+affine 4 / 34 coverage parity_system placement_latin2 unsat_modes
+hamming 3 / 34 project_hamming project_hamming_reversed project_hamming_weights
+control 9 / 34 circuit_gates color_bits color_precolored color_precolored_vertex_major coverage frontier_bucket_count parity_system placement_latin2 unsat_modes
+placement 1 / 34 placement_latin2
+relations 0 / 34
+comparison 2 / 34 color_bits color_precolored_vertex_major
+condition 3 / 34 color_bits color_precolored color_precolored_vertex_major
+tables 30 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored_vertex_major empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights unsat_modes weight_defaults wmc_rational wpmc_rational
+coverage 18 / 34 circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage finite_domains frontier_bucket_count grid grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 unsat_modes weight_defaults wmc_rational
+circuit 12 / 34 arjun_keep_projection circuit_gates color_onehot coverage finite_domains parity_system project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights
+finite 16 / 34 circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage finite_domains freevars frontier_bucket_count grid grouped_selector_count input_stdin mode0 parity_system placement_latin2 unsat_modes
+bdd 33 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights projection_without_tag unsat_modes weight_defaults wmc_rational wpmc_rational
+sweep 31 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights unsat_modes weight_defaults wmc_rational wpmc_rational
+threshold 14 / 34 arjun_keep_projection empty_pwmc grid_proj project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights projection_without_tag wpmc_rational
+residual 32 / 34 arjun_keep_projection circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage empty_pwmc finite_domains freevars frontier_bucket_count grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights unsat_modes weight_defaults wmc_rational wpmc_rational
+project 33 / 34 arjun_keep_projection bjdefer circuit_gates color_bits color_onehot color_precolored color_precolored_vertex_major coverage empty_pwmc finite_domains freevars grid grid_proj grouped_selector_count input_stdin mode0 mode1 parity_system placement_latin2 project_enum project_enum_witness project_enum_zero project_hamming project_hamming_reversed project_hamming_weights project_threshold project_threshold_reversed project_threshold_weights projection_without_tag unsat_modes weight_defaults wmc_rational wpmc_rational
+Combined strict routes 34 / 34
+Automatic route selection {'route tables': 20, 'route project': 1, 'route control': 5, 'route affine': 4, 'route hamming': 3, 'route bdd': 1}
+
+Example outputs in README order
+models 1066 projections 1066 real 1066 imag 0
+classes 27 signs 1 swaps 3 nodes 149 representatives 75 used 91497
+models 324 projections 324 real 324 imag 0
+skippedColors 7
+models 120 projections 120 real 120 imag 0
+prefixes 3 blocked 5 hits 2 attempts 3 queries 4 implied 1 overlaps 0 used 1537
+models 120 projections 120 real 120 imag 0
+prefixes 2 blocked 2 hits 1 attempts 2 queries 3 implied 0 overlaps 0 used 639
+models 377 projections 377 real 377 imag 0
+cubeRestarts 1 cubeSplits 1 completed 2 dead 0 replays 0 peakPending 2 rolledBack 1 carried 1 warm 0 lookups 19 decisions 10 splits 2 conflicts 0 learned 0 binaryTried 0 binaryRemoved 0 jumps 0 restarts 0 vivified 0 trimmed 0 reductions 0 removed 0 locked 0 retries 0 discarded 0 preserved 0 pruned 0 hits 7 evictions 0 peak 6 used 2004058
+
+These tests provide empirical evidence. Formal soundness proofs remain deferred.
