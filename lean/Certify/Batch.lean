@@ -63,7 +63,7 @@ theorem addPairs_mem {z : Nat} : ∀ {l acc : List Form}, (∃ f ∈ addPairs ac
   | [], acc, h => .inl h
   | [f], acc, ⟨k, hk, hz⟩ => by
     cases List.mem_cons.mp hk with
-    | inl e => exact .inr ⟨f, List.mem_cons_self _ _, e ▸ hz⟩
+    | inl e => exact .inr ⟨f, List.mem_cons_self, e ▸ hz⟩
     | inr h => exact .inl ⟨k, h, hz⟩
   | f :: g :: l, acc, h => by
     cases addPairs_mem (l := l) h with
@@ -74,14 +74,14 @@ theorem addPairs_mem {z : Nat} : ∀ {l acc : List Form}, (∃ f ∈ addPairs ac
       | inr h => exact .inl ⟨k, h, hz⟩
       | inl e =>
         subst e
-        cases (symDiff_mem [] _ _ hz).resolve_left (List.not_mem_nil z) with
-        | inl h => exact .inr ⟨f, List.mem_cons_self _ _, h⟩
-        | inr h => exact .inr ⟨g, List.mem_cons_of_mem _ (List.mem_cons_self _ _), h⟩
+        cases (symDiff_mem [] _ _ hz).resolve_left (List.not_mem_nil) with
+        | inl h => exact .inr ⟨f, List.mem_cons_self, h⟩
+        | inr h => exact .inr ⟨g, List.mem_cons_of_mem _ (List.mem_cons_self), h⟩
 
 theorem sumForms_mem {z : Nat} (l : List Form) (h : z ∈ (sumForms l).vars) : ∃ f ∈ l, z ∈ f.vars := by
   induction l using sumForms.induct with
   | case1 => unfold sumForms at h; cases h
-  | case2 f => unfold sumForms at h; exact ⟨f, List.mem_cons_self _ _, h⟩
+  | case2 f => unfold sumForms at h; exact ⟨f, List.mem_cons_self, h⟩
   | case3 f g l ih =>
     unfold sumForms at h
     cases addPairs_mem (ih h) with
@@ -107,7 +107,7 @@ def readDefs (R : Array Con) : List (Nat × Nat) → Defs → Array Bool → Opt
     match R[i]? with
     | some [g] =>
       if h : x < a.size then
-        if occurs x g.vars = 1 ∧ look a x = none then readDefs R xs (a.set ⟨x, h⟩ (some g)) (u.setD i true)
+        if occurs x g.vars = 1 ∧ look a x = none then readDefs R xs (a.set x (some g) h) (u.setIfInBounds i true)
         else none
       else none
     | _ => none
@@ -131,7 +131,7 @@ def lone (a : Defs) (x : Nat) : Bool :=
 /-- Eliminates each `x` with its constraint `i`, for all `(x, i)` of `xs`. -/
 def elimBatch (xs : List (Nat × Nat)) (V : List Nat) (R : List Con) : Option (List Nat × List Con) :=
   let A := ofList R
-  match readDefs A xs (mkArray (V.foldl max 0 + 1) none) (mkArray A.size false) with
+  match readDefs A xs (Array.replicate (V.foldl max 0 + 1) none) (Array.replicate A.size false) with
   | none => none
   | some (a, u) =>
     let V' := V.filter fun v => !(look a v).isSome
@@ -143,26 +143,26 @@ def elimBatch (xs : List (Nat × Nat)) (V : List Nat) (R : List Con) : Option (L
 /-! ### The arrays -/
 
 theorem look_set {a : Defs} {x y : Nat} {o : Option Form} (h : x < a.size) :
-    look (a.set ⟨x, h⟩ o) y = if x = y then o else look a y := by
+    look (a.set x o h) y = if x = y then o else look a y := by
   unfold look Array.getD
   by_cases hy : y < a.size
   · rw [dif_pos (by rw [Array.size_set]; exact hy), dif_pos hy]
-    exact Array.get_set a ⟨x, h⟩ y hy o
+    exact Array.getElem_set h _
   · rw [dif_neg (by rw [Array.size_set]; exact hy), dif_neg hy, if_neg fun e : x = y => hy (e ▸ h)]
 
-theorem look_empty (n x : Nat) : look (mkArray n none) x = none := by
+theorem look_empty (n x : Nat) : look (Array.replicate n none) x = none := by
   unfold look Array.getD; split
-  · exact Array.getElem_mkArray n none _
+  · exact Array.getElem_replicate _
   · rfl
 
-theorem member_empty (n x : Nat) : member (mkArray n false) x = false := by
+theorem member_empty (n x : Nat) : member (Array.replicate n false) x = false := by
   unfold member Array.getD; split
-  · exact Array.getElem_mkArray n false _
+  · exact Array.getElem_replicate _
   · rfl
 
-theorem member_setD {u : Array Bool} {i j : Nat} (h : member (u.setD i true) j = true) :
+theorem member_setD {u : Array Bool} {i j : Nat} (h : member (u.setIfInBounds i true) j = true) :
     j = i ∨ member u j = true := by
-  unfold Array.setD at h
+  unfold Array.setIfInBounds at h
   split at h
   · rename_i hi
     by_cases e : i = j
@@ -173,7 +173,7 @@ theorem member_setD {u : Array Bool} {i j : Nat} (h : member (u.setD i true) j =
       · rename_i hj
         rw [Array.size_set] at hj
         rw [dif_pos hj]
-        have := Array.get_set u ⟨i, hi⟩ j hj true
+        have := Array.getElem_set hi (v := true) (j := j) (by simpa using hj)
         rw [if_neg e] at this
         exact this.symm.trans h
       · cases h
@@ -191,7 +191,7 @@ theorem readDefs_ok {R : List Con} {a' : Defs} {u' : Array Bool} : ∀ {xs : Lis
     split at h
     · rename_i g hg
       have hg : R[i]? = some [g] := by
-        rw [ofList_eq, Array.getElem?_eq_data_get?] at hg; simpa using hg
+        rw [ofList_eq, ← Array.getElem?_toList] at hg; simpa using hg
       split at h
       · rename_i hx
         split at h
@@ -226,7 +226,7 @@ theorem dropUsed_mem {u : Array Bool} {c : Con} : ∀ {R acc : List Con} {j : Na
       split at h
       · exact .inl h
       · cases List.mem_cons.mp h with
-        | inl e => exact .inr (e ▸ List.mem_cons_self _ _)
+        | inl e => exact .inr (e ▸ List.mem_cons_self)
         | inr h => exact .inl h
 
 theorem dropUsed_eval {u : Array Bool} {σ : Assign} : ∀ {R acc : List Con} {j : Nat},
@@ -250,7 +250,7 @@ theorem xorAll_not {σ : Assign} : ∀ {gs : List Form}, (∀ g ∈ gs, g.eval �
   | [], _ => rfl
   | g :: gs, h => by
     show xor (g.not.eval σ) (xorAll σ (gs.map Form.not)) = false
-    rw [Form.eval_not, h g (List.mem_cons_self _ _), xorAll_not fun k m => h k (List.mem_cons_of_mem _ m)]; rfl
+    rw [Form.eval_not, h g (List.mem_cons_self), xorAll_not fun k m => h k (List.mem_cons_of_mem _ m)]; rfl
 
 theorem Form.batch_eval {a : Defs} {σ : Assign} (h : ∀ x g, look a x = some g → g.eval σ = true) (f : Form) :
     (f.batch a).eval σ = f.eval σ := by
@@ -261,7 +261,7 @@ theorem Form.batch_eval {a : Defs} {σ : Assign} (h : ∀ x g, look a x = some g
     show xor (f.eval σ) _ = _
     rw [xorAll_not fun g m => ?_]
     · simp
-    · obtain ⟨x, _, hx⟩ := (List.mem_filterMap _ _).mp m
+    · obtain ⟨x, _, hx⟩ := List.mem_filterMap.mp m
       exact h x g hx
 
 theorem Form.batch_mem {a : Defs} {z : Nat} {f : Form} (h : z ∈ (f.batch a).vars) :
@@ -274,7 +274,7 @@ theorem Form.batch_mem {a : Defs} {z : Nat} {f : Form} (h : z ∈ (f.batch a).va
     | inl e => exact .inl (e ▸ hz)
     | inr hk =>
       obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hk
-      obtain ⟨x, _, hx⟩ := (List.mem_filterMap _ _).mp hg
+      obtain ⟨x, _, hx⟩ := List.mem_filterMap.mp hg
       exact .inr ⟨x, g, hx, hz⟩
 
 theorem batchAll_eval {a : Defs} {σ : Assign} (h : ∀ x g, look a x = some g → g.eval σ = true) :
@@ -316,9 +316,9 @@ theorem batchAll_over {a : Defs} {V : List Nat} (h : ∀ x g, look a x = some g 
       | inr he => exact ha e he f hf v hv
       | inl e =>
         subst e
-        obtain ⟨o, ho, rfl⟩ := List.mem_map.mp ((norm_mem hd hf).resolve_left (List.not_mem_nil f))
+        obtain ⟨o, ho, rfl⟩ := List.mem_map.mp ((norm_mem hd hf).resolve_left (List.not_mem_nil))
         cases Form.batch_mem hv with
-        | inl hv => exact hr c (List.mem_cons_self _ _) o ho v hv
+        | inl hv => exact hr c (List.mem_cons_self) o ho v hv
         | inr hv => obtain ⟨x, g, hx, hv⟩ := hv; exact h x g hx v hv
     · exact batchAll_over h ha hr'
 
@@ -335,7 +335,7 @@ theorem count_batch {G : Nat → Form} {V : List Nat} {h' : Assign → Bool} : �
     show count V (fun σ => true && h σ) σ = _
     congr 1; funext τ; rw [Bool.true_and]; exact same τ fun _ m => by cases m
   | x :: E, h, hf, hv, once, own, same, indep, σ => by
-    have hx := List.mem_cons_self x E
+    have hx : x ∈ x :: E := List.mem_cons_self
     have up : ∀ {y}, y ∈ E → y ∈ x :: E := List.mem_cons_of_mem _
     have ih := count_batch (V := V) (E := E) (h := h') hf.2 (fun y m => hv y (up m)) (fun y m => once y (up m))
       (fun y m z n => own y (up m) z (up n)) (fun _ _ => rfl) (fun y m => indep y (up m)) σ
@@ -378,7 +378,7 @@ theorem elimBatch_ok {xs : List (Nat × Nat)} {V : List Nat} {R : List Con} {V' 
       have r := readDefs_ok hr ⟨fun x g h => (by rw [look_empty] at h; cases h),
         fun j h => by rw [member_empty] at h; cases h⟩
       have gv : ∀ x g, look a x = some g → ∀ v ∈ g.vars, v ∈ V := fun x g hg v hv =>
-        ho _ (r.defs x g hg).1 g (List.mem_cons_self _ _) v hv
+        ho _ (r.defs x g hg).1 g (List.mem_cons_self) v hv
       have xv : ∀ x g, look a x = some g → x ∈ V := fun x g hg => by
         refine gv x g hg x ?_
         by_cases m : x ∈ g.vars
@@ -390,13 +390,13 @@ theorem elimBatch_ok {xs : List (Nat × Nat)} {V : List Nat} {R : List Con} {V' 
             | cons v l ih =>
               intro m
               unfold occurs
-              rw [if_neg fun e : v = x => m (e ▸ List.mem_cons_self _ _), ih fun n => m (List.mem_cons_of_mem _ n)]
+              rw [if_neg fun e : v = x => m (e ▸ List.mem_cons_self), ih fun n => m (List.mem_cons_of_mem _ n)]
           rw [h0 _ m] at h1; cases h1
       have hw : ∀ c ∈ batchAll a [] (dropUsed u 0 [] R), ∀ f ∈ c, ∀ v ∈ f.vars, (!(look a v).isSome) = true :=
         fun c hc => Con.within_iff.mp (List.all_eq_true.mp hw c hc)
       have od : Over V (dropUsed u 0 [] R) := fun c hc =>
-        ho c ((dropUsed_mem hc).resolve_left (List.not_mem_nil c))
-      have ob := batchAll_over gv (fun c hc => absurd hc (List.not_mem_nil c)) od
+        ho c ((dropUsed_mem hc).resolve_left (List.not_mem_nil))
+      have ob := batchAll_over gv (fun c hc => absurd hc (List.not_mem_nil)) od
       refine ⟨hf.filter _, fun c hc f hf v hv => List.mem_filter.mpr ⟨ob c hc f hf v hv, hw c hc f hf v hv⟩,
         fun σ => ?_⟩
       let G : Nat → Form := fun x => (look a x).getD ⟨[], true⟩

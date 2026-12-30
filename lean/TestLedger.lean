@@ -44,7 +44,7 @@ def stage (i : Input) (es : Cover) (cfg : CubeLedger.Config) (limit := 128) :
     let val : Search.Counts := ⟨z.models,z.projections,z.numerator⟩
     a := remember a cfg pins val
     total := Search.branches true total val
-    pending := pending.bind fun c => difference c pins
+    pending := pending.flatMap fun c => difference c pins
   let env : Environment := ⟨db,cfg,ctx,rows,limit⟩
   let (arch,todo,z,_) := CubeLedger.restart env a pending total
   let mut sum := z

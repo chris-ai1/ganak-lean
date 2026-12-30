@@ -36,8 +36,8 @@ theorem and {f g f' g' V W} (h : Exact Q f g V) (h' : Exact Q f' g' W) (hd : ∀
     Exact Q (fun σ => f σ && f' σ) (fun σ => g σ && g' σ) (V ++ W) where
   dep σ τ e := by
     show (f σ && f' σ) = (f τ && f' τ)
-    rw [h.dep σ τ (fun v hv => e v (List.mem_append_of_mem_left _ hv)),
-      h'.dep σ τ (fun v hv => e v (List.mem_append_of_mem_right _ hv))]
+    rw [h.dep σ τ (fun v hv => e v (List.mem_append_left _ hv)),
+      h'.dep σ τ (fun v hv => e v (List.mem_append_right _ hv))]
   mono σ e := by
     simp only [Bool.and_eq_true] at e ⊢
     exact ⟨h.mono σ e.1, h'.mono σ e.2⟩
@@ -47,8 +47,8 @@ theorem and {f g f' g' V W} (h : Exact Q f g V) (h' : Exact Q f' g' W) (hd : ∀
     obtain ⟨ρ, hr, hf'⟩ := h'.wit σ e.2
     refine ⟨fun v => if v ∈ V then τ v else ρ v, fun v hv => ?_, ?_⟩
     · by_cases hm : v ∈ V
-      · simp only [if_pos hm]; exact ht v (hv.imp_left fun hn hm => hn (List.mem_append_of_mem_left _ hm))
-      · simp only [if_neg hm]; exact hr v (hv.imp_left fun hn hm => hn (List.mem_append_of_mem_right _ hm))
+      · simp only [if_pos hm]; exact ht v (hv.imp_left fun hn hm => hn (List.mem_append_left _ hm))
+      · simp only [if_neg hm]; exact hr v (hv.imp_left fun hn hm => hn (List.mem_append_right _ hm))
     · simp only [Bool.and_eq_true]
       exact ⟨by rw [h.dep _ τ fun v hv => if_pos hv]; exact hf,
         by rw [h'.dep _ ρ fun v hv => if_neg fun hm => hd v hm hv]; exact hf'⟩
@@ -88,11 +88,11 @@ theorem checkItem_exact (h : InfosExact Q S T infos) {x : Item} {p : Info} (e : 
       funext σ; cases hp : Q l.var <;> simp [dropItem, hp, Item.eval]
     rw [this]; exact Exact.lit l
   | free v => cases e; exact Exact.of_projects (Projects.free v) fun _ e => e
-  | node i => obtain ⟨s, hs, rfl⟩ := Option.map_eq_some'.mp e; exact h i s hs
+  | node i => obtain ⟨s, hs, rfl⟩ := Option.map_eq_some_iff.mp e; exact h i s hs
 
 theorem gather_exact (h : InfosExact Q S T infos) : ∀ {a : Arc} {vs ws : List (List Nat)} {c d : Nat} {f g : Assign → Bool},
-    Exact Q f g vs.join → gather O infos a vs c = some (ws, d) → Distinct ws.join →
-      Exact Q (fun σ => f σ && Arc.eval S σ a) (fun σ => g σ && Arc.eval T σ (dropArc Q a)) ws.join
+    Exact Q f g vs.flatten → gather O infos a vs c = some (ws, d) → Distinct ws.flatten →
+      Exact Q (fun σ => f σ && Arc.eval S σ a) (fun σ => g σ && Arc.eval T σ (dropArc Q a)) ws.flatten
   | [], _, _, _, _, f, g, hf, e, _ => by
     cases e
     have h1 : (fun σ => f σ && Arc.eval S σ []) = f := by funext σ; simp [Arc.eval]
@@ -166,7 +166,7 @@ theorem checkNodes_exact {O Q} : ∀ {ns : List Node} {S T : Sem} {infos r : Arr
         (T := T.set infos.size fun σ => Node.eval T σ (dropNode Q n)) ?_ e
       · rw [Array.size_push] at this; exact this
       · intro i q hq
-        rw [Array.get?_push] at hq
+        rw [Array.getElem?_push] at hq
         by_cases hi : i = infos.size
         · rw [if_pos hi] at hq
           cases hq
@@ -186,16 +186,16 @@ theorem checkReverse_exact {n O F ns root c} (h : checkReverse n O F ns root = s
     split at h
     · cases h
     · rename_i v d hr
-      obtain ⟨s, hs, _⟩ := Option.map_eq_some'.mp hr
+      obtain ⟨s, hs, _⟩ := Option.map_eq_some_iff.mp hr
       exact ⟨_, checkNodes_exact (S := fun _ _ => false) (T := fun _ _ => false) (infos := #[])
         (fun i p e => absurd (lt_of_get e) (Nat.not_lt_zero i)) hi root s hs⟩
 
 theorem checkExt_ok {n P O F nodes root proof c} (h : checkExt n P O F nodes root proof = some c)
     (d : Det n F P O) :
-    projCount n O F = c ∧ ∀ σ, projSem O nodes.data root σ = existsOver ((vars n).filter (!O ·)) F.eval σ := by
+    projCount n O F = c ∧ ∀ σ, projSem O nodes.toList root σ = existsOver ((vars n).filter (!O ·)) F.eval σ := by
   have fwd := checkExt_forward h
   obtain ⟨hrev, _⟩ := checkExt_parts h
-  have fwdO : ∀ σ, F.eval σ = true → projSem O nodes.data root σ = true := by
+  have fwdO : ∀ σ, F.eval σ = true → projSem O nodes.toList root σ = true := by
     intro σ e
     obtain ⟨_, eP⟩ := checkReverse_exact hrev P
     obtain ⟨_, eO⟩ := checkReverse_exact hrev O

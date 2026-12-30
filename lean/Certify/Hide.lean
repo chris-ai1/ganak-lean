@@ -32,14 +32,14 @@ structure State where
 abbrev Db := Array (Option Clause)
 
 def get (db : Db) (i : Nat) : Option Clause := db.getD i none
-def live (db : Db) : Cnf := db.data.filterMap id
+def live (db : Db) : Cnf := db.toList.filterMap id
 
 def hidden (n : Nat) (P : Nat → Bool) (revealed : Array Bool) (v : Nat) : Bool :=
   decide (0 < v) && decide (v ≤ n) && !P v && !revealed.getD v false
 
 def indexAt (i v : Nat) (occ : Array (List Nat)) : Array (List Nat) :=
   let is := occ.getD v []
-  if is.head? = some i then occ else occ.setD v (i :: is)
+  if is.head? = some i then occ else occ.setIfInBounds v (i :: is)
 
 def index (i : Nat) : Clause → Array (List Nat) → Array (List Nat)
   | [], occ => occ
@@ -114,13 +114,13 @@ def Step.run (n : Nat) (P : Nat → Bool) (s : State) : Step → Option State
     | none => none
     | some c =>
       let ⟨db, occ, revealed⟩ := s
-      let s := ⟨db.setD i none, occ, revealed⟩
+      let s := ⟨db.setIfInBounds i none, occ, revealed⟩
       if redundant n P s p c hints then some s else none
   | .reveal x help =>
     let F : Cnf := (s.occ.getD x [] ++ help).filterMap (without (hidden n P s.revealed) s.db x)
     if hidden n P s.revealed x && refute (F.foldl (fun k c => k + c.length) 1) F then
       let ⟨db, occ, revealed⟩ := s
-      some ⟨db, occ, revealed.setD x true⟩
+      some ⟨db, occ, revealed.setIfInBounds x true⟩
     else none
 
 def pushAll : Cnf → State → Option State
@@ -138,7 +138,7 @@ def runAll (n : Nat) (P : Nat → Bool) : List Step → State → Option State
 def vars (n : Nat) : List Nat := (List.range n).map (· + 1)
 
 def run (n : Nat) (P : Nat → Bool) (F : Cnf) (ts : List Step) : Option Cnf :=
-  match pushAll F ⟨#[none], mkArray (n + 1) [], mkArray (n + 1) false⟩ with
+  match pushAll F ⟨#[none], Array.replicate (n + 1) [], Array.replicate (n + 1) false⟩ with
   | none => none
   | some s => match runAll n P ts s with
     | none => none
@@ -147,15 +147,15 @@ def run (n : Nat) (P : Nat → Bool) (F : Cnf) (ts : List Step) : Option Cnf :=
 /-! ### Arrays -/
 
 theorem getD_setD {α} (a : Array α) (i j : Nat) (x d : α) :
-    (a.setD i x).getD j d = if i = j ∧ i < a.size then x else a.getD j d := by
-  unfold Array.setD
+    (a.setIfInBounds i x).getD j d = if i = j ∧ i < a.size then x else a.getD j d := by
+  unfold Array.setIfInBounds
   split
   · rename_i h
     unfold Array.getD
     simp only [Array.size_set]
     split
     · rename_i hj
-      have := Array.get_set a ⟨i, h⟩ j hj x
+      have := Array.getElem_set h (v := x) (j := j) (by rw [Array.size_set]; exact hj)
       by_cases e : i = j
       · rw [if_pos ⟨e, h⟩]; rw [if_pos e] at this; exact this
       · rw [if_neg fun c => e c.1]; rw [if_neg e] at this; exact this
@@ -164,8 +164,8 @@ theorem getD_setD {α} (a : Array α) (i j : Nat) (x d : α) :
   · rename_i h
     rw [if_neg fun c => h c.2]
 
-theorem size_setD {α} (a : Array α) (i : Nat) (x : α) : (a.setD i x).size = a.size := by
-  unfold Array.setD; split <;> simp
+theorem size_setD {α} (a : Array α) (i : Nat) (x : α) : (a.setIfInBounds i x).size = a.size := by
+  unfold Array.setIfInBounds; split <;> simp
 
 theorem getD_eq {α} (a : Array α) (i : Nat) (d : α) : a.getD i d = (a[i]?).getD d := by
   unfold Array.getD
@@ -176,17 +176,17 @@ theorem getD_eq {α} (a : Array α) (i : Nat) (d : α) : a.getD i d = (a[i]?).ge
 theorem get_push (db : Db) (c : Clause) (j : Nat) :
     get (db.push (some c)) j = if j = db.size then some c else get db j := by
   unfold get
-  rw [getD_eq, getD_eq, Array.get?_push]
+  rw [getD_eq, getD_eq, Array.getElem?_push]
   split <;> rfl
 
-theorem get_delete {db : Db} {i j : Nat} {c : Clause} (h : get (db.setD i none) j = some c) : get db j = some c := by
+theorem get_delete {db : Db} {i j : Nat} {c : Clause} (h : get (db.setIfInBounds i none) j = some c) : get db j = some c := by
   unfold get at *
   rw [getD_setD] at h
   split at h
   · cases h
   · exact h
 
-theorem get_other {db : Db} {i j : Nat} (h : j ≠ i) : get (db.setD i none) j = get db j := by
+theorem get_other {db : Db} {i j : Nat} (h : j ≠ i) : get (db.setIfInBounds i none) j = get db j := by
   unfold get
   rw [getD_setD, if_neg fun c => h c.1.symm]
 
@@ -195,14 +195,14 @@ theorem mem_live {db : Db} {c : Clause} : c ∈ live db ↔ ∃ i, get db i = so
   rw [List.mem_filterMap]
   constructor
   · rintro ⟨a, m, rfl⟩
-    obtain ⟨i, hi⟩ := List.mem_iff_get?.mp m
+    obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp m
     refine ⟨i, ?_⟩
-    rw [getD_eq, Array.getElem?_eq_data_get?, hi]; rfl
+    rw [getD_eq, ← Array.getElem?_toList, hi]; rfl
   · rintro ⟨i, h⟩
-    rw [getD_eq, Array.getElem?_eq_data_get?] at h
-    cases e : db.data.get? i with
+    rw [getD_eq, ← Array.getElem?_toList] at h
+    cases e : db.toList[i]? with
     | none => rw [e] at h; cases h
-    | some a => rw [e] at h; exact ⟨a, List.mem_iff_get?.mpr ⟨i, e⟩, h⟩
+    | some a => rw [e] at h; exact ⟨a, List.mem_iff_getElem?.mpr ⟨i, e⟩, h⟩
 
 theorem live_eval {db : Db} {σ : Assign} : (live db).eval σ = true ↔ ∀ i c, get db i = some c → Clause.eval c σ = true := by
   unfold Cnf.eval
@@ -228,9 +228,9 @@ theorem indexAt_has {i v : Nat} {occ : Array (List Nat)} (h : v < occ.size) : i 
     generalize occ.getD v [] = is at e
     cases is with
     | nil => cases e
-    | cons a _ => cases e; exact List.mem_cons_self _ _
+    | cons a _ => cases e; exact List.mem_cons_self
   · simp only [indexAt, if_neg e, getD_setD]
-    rw [if_pos (by simp [h])]; exact List.mem_cons_self _ _
+    rw [if_pos (by simp [h])]; exact List.mem_cons_self
 
 theorem indexAt_size (i v : Nat) (occ : Array (List Nat)) : (indexAt i v occ).size = occ.size := by
   by_cases e : (occ.getD v []).head? = some i
@@ -247,7 +247,7 @@ theorem index_has {i : Nat} : ∀ {c : Clause} {occ : Array (List Nat)}, (∀ l 
   | k :: c, occ, h, l, m => by
     unfold index
     cases List.mem_cons.mp m with
-    | inl e => subst e; exact index_keeps (indexAt_has (h l (List.mem_cons_self _ _)))
+    | inl e => subst e; exact index_keeps (indexAt_has (h l (List.mem_cons_self)))
     | inr m => exact index_has (fun l m => by rw [indexAt_size]; exact h l (List.mem_cons_of_mem _ m)) l m
 
 theorem push_ok {c : Clause} {s t : State} (h : push c s = some t) (hs : Indexed s) :
@@ -474,13 +474,13 @@ def countOf (n : Nat) (P : Nat → Bool) (s : State) (σ : Assign) : Nat :=
 theorem reveal_ok {n : Nat} {P : Nat → Bool} {db : Db} {occ : Array (List Nat)} {r : Array Bool} {x : Nat} {is : List Nat} {k : Nat}
     (hx : hidden n P r x = true) (hr : x < r.size)
     (h : refute k (is.filterMap (without (hidden n P r) db x)) = true) (σ : Assign) :
-    countOf n P ⟨db, occ, r⟩ σ = countOf n P ⟨db, occ, r.setD x true⟩ σ := by
-  have hx' : hidden n P (r.setD x true) x = false := by
+    countOf n P ⟨db, occ, r⟩ σ = countOf n P ⟨db, occ, r.setIfInBounds x true⟩ σ := by
+  have hx' : hidden n P (r.setIfInBounds x true) x = false := by
     unfold hidden; rw [getD_setD, if_pos ⟨rfl, hr⟩]; simp
-  have same : ∀ v, v ≠ x → hidden n P (r.setD x true) v = hidden n P r v := fun v hv => by
+  have same : ∀ v, v ≠ x → hidden n P (r.setIfInBounds x true) v = hidden n P r v := fun v hv => by
     unfold hidden; rw [getD_setD, if_neg fun e => hv e.1.symm]
   have m := hidden_mem hx
-  have pV := perm_filter (p := fun v => !hidden n P r v) (q := fun v => !hidden n P (r.setD x true) v)
+  have pV := perm_filter (p := fun v => !hidden n P r v) (q := fun v => !hidden n P (r.setIfInBounds x true) v)
     (by simp [hx]) (by simp [hx']) (fun v hv => by simp only [same v hv]) (show Fresh (vars n) from fresh_range n) m
   have pH := perm_filter hx' hx same (show Fresh (vars n) from fresh_range n) m
   unfold countOf
@@ -490,24 +490,24 @@ theorem reveal_ok {n : Nat} {P : Nat → Bool} {db : Db} {occ : Array (List Nat)
     simp [hx] at this
   intro τ
   have split : existsOver ((vars n).filter (hidden n P r)) (live db).eval τ =
-      existsOver (x :: (vars n).filter (hidden n P (r.setD x true))) (live db).eval τ :=
+      existsOver (x :: (vars n).filter (hidden n P (r.setIfInBounds x true))) (live db).eval τ :=
     Bool.eq_iff_iff.mpr (by
       rw [existsOver_iff, existsOver_iff]
       constructor <;> rintro ⟨ρ, a, e⟩ <;> exact ⟨ρ, fun v hv => a v (by first | rwa [pH.mem] | rwa [← pH.mem]), e⟩)
   rw [split]
   simp only [existsOver]
-  cases e1 : existsOver ((vars n).filter (hidden n P (r.setD x true))) (live db).eval (upd τ x true)
-  · cases existsOver ((vars n).filter (hidden n P (r.setD x true))) (live db).eval (upd τ x false) <;> rfl
-  cases e2 : existsOver ((vars n).filter (hidden n P (r.setD x true))) (live db).eval (upd τ x false)
+  cases e1 : existsOver ((vars n).filter (hidden n P (r.setIfInBounds x true))) (live db).eval (upd τ x true)
+  · cases existsOver ((vars n).filter (hidden n P (r.setIfInBounds x true))) (live db).eval (upd τ x false) <;> rfl
+  cases e2 : existsOver ((vars n).filter (hidden n P (r.setIfInBounds x true))) (live db).eval (upd τ x false)
   · rfl
   exfalso
   obtain ⟨ρ1, a1, e1⟩ := (existsOver_iff _ _).mp e1
   obtain ⟨ρ2, a2, e2⟩ := (existsOver_iff _ _).mp e2
-  have shown : ∀ v, hidden n P (r.setD x true) v = false → v ∉ (vars n).filter (hidden n P (r.setD x true)) :=
+  have shown : ∀ v, hidden n P (r.setIfInBounds x true) v = false → v ∉ (vars n).filter (hidden n P (r.setIfInBounds x true)) :=
     fun v hv m => by have := (List.mem_filter.mp m).2; rw [hv] at this; cases this
   have key : Cnf.eval (is.filterMap (without (hidden n P r) db x)) τ = true := by
     refine List.all_eq_true.mpr fun c mc => ?_
-    obtain ⟨i, _, hi⟩ := (List.mem_filterMap _ _).mp mc
+    obtain ⟨i, _, hi⟩ := List.mem_filterMap.mp mc
     unfold without at hi
     split at hi
     · cases hi
@@ -520,7 +520,7 @@ theorem reveal_ok {n : Nat} {P : Nat → Bool} {db : Db} {occ : Array (List Nat)
         obtain ⟨l1, m1, t1⟩ := List.any_eq_true.mp (live_eval.mp e1 i d hd)
         obtain ⟨l2, m2, t2⟩ := List.any_eq_true.mp (live_eval.mp e2 i d hd)
         have use : ∀ (ρ : Assign) (b : Bool) (l : Lit), l ∈ d → l.var ≠ x → l.eval ρ = true →
-            (∀ v, v ∉ (vars n).filter (hidden n P (r.setD x true)) → ρ v = upd τ x b v) →
+            (∀ v, v ∉ (vars n).filter (hidden n P (r.setIfInBounds x true)) → ρ v = upd τ x b v) →
             Clause.eval (d.filter fun l => decide (l.var ≠ x)) τ = true := fun ρ b l m ne t a => by
           refine eval_of (List.mem_filter.mpr ⟨m, by simpa using ne⟩) ?_
           have hs := shown l.var (by rw [same _ ne]; exact (hv l m).resolve_left ne)
@@ -604,7 +604,7 @@ theorem Step.run_ok {n : Nat} {P : Nat → Bool} {s t : State} (hs : Ok n s) : �
       split at h
       · rename_i hr
         cases h
-        have hi : Indexed ⟨s.db.setD i none, s.occ, s.revealed⟩ := fun j d hd => hs.indexed j d (get_delete hd)
+        have hi : Indexed ⟨s.db.setIfInBounds i none, s.occ, s.revealed⟩ := fun j d hd => hs.indexed j d (get_delete hd)
         refine ⟨⟨hi, hs.size⟩, countOf_congr rfl (redundant_exists hi hr fun σ => ?_).symm⟩
         apply Bool.eq_iff_iff.mpr
         rw [Bool.and_eq_true, live_eval, live_eval]
@@ -649,9 +649,9 @@ theorem pushAll_ok {n : Nat} : ∀ {F : Cnf} {s t : State}, Ok n s → pushAll F
       exact ⟨a', b'.trans b, fun σ => by rw [e' σ, e σ, Bool.and_assoc]; rfl⟩
     · cases h
 
-theorem getD_mkArray {α} (n i : Nat) (d : α) : (mkArray n d).getD i d = d := by
+theorem getD_mkArray {α} (n i : Nat) (d : α) : (Array.replicate n d).getD i d = d := by
   unfold Array.getD; split
-  · exact Array.getElem_mkArray n d _
+  · exact Array.getElem_replicate _
   · rfl
 
 theorem run_ok {n : Nat} {P : Nat → Bool} {F F' : Cnf} {ts : List Step} (h : run n P F ts = some F') :
@@ -666,7 +666,7 @@ theorem run_ok {n : Nat} {P : Nat → Bool} {F F' : Cnf} {ts : List Step} (h : r
   split at h
   · rename_i hv
     cases h
-    have start : Ok n ⟨#[none], mkArray (n + 1) [], mkArray (n + 1) false⟩ :=
+    have start : Ok n ⟨#[none], Array.replicate (n + 1) [], Array.replicate (n + 1) false⟩ :=
       ⟨fun i c hc => (by
         unfold get at hc
         cases i with
@@ -691,7 +691,7 @@ theorem run_ok {n : Nat} {P : Nat → Bool} {F F' : Cnf} {ts : List Step} (h : r
     have hv := List.all_eq_true.mp hv
     unfold countOf modelCount
     rw [List.filter_eq_self.mpr hv, show (vars n).filter (hidden n P t.revealed) = [] from
-      List.filter_eq_nil.mpr fun v m => by simpa using hv v m]
+      List.filter_eq_nil_iff.mpr fun v m => by simpa using hv v m]
     rfl
   · cases h
 

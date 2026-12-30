@@ -134,7 +134,7 @@ diagram stores one complete witness for each projected assignment. -/
   let mut free := #[]
   for v in vs do
     if v == edge then continue
-    if let some value := units.find? v then
+    if let some value := units.get? v then
       fixed := fixed.push (if value then (v : Int) else -(v : Int))
     else if !inc.contains v then
       if inProj cfg.shown v then free := free.push v
@@ -198,7 +198,7 @@ def visit (ctx : Context) (depth : Nat) (rows : Indexed.Problem) (vs : List Nat)
       if let some a := memo then
         let mut ref := Compile.no
         if b.builder.isSome then
-          let entry ← b.cache.table.find? key
+          let entry ← b.cache.table.get? key
           ref := ⟨entry.node,a.visible⟩
         let answer := Search.product scalar a
         b ← finish b answer ctx.cfg vs edge units inc ref

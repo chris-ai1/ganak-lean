@@ -5,7 +5,7 @@ def main : IO Unit := do
   let rows : Search.Rows := [[1,2],[-1,3],[2,-3,4],[-4,5],[5,6,-2],[7,8]]
   let root := Indexed.prepare rows
   for mode in [Indexed.Mode.full,.binary,.intact] do
-    let mut seen : Lean.HashMap Cache.Key Cache.Key := {}
+    let mut seen : Std.HashMap Cache.Key Cache.Key := {}
     for m in [:3^8] do
       let mut t : Search.Trail := {}
       for v in [1:9] do
@@ -20,7 +20,7 @@ def main : IO Unit := do
         let r := part.problem.rows
         let k := Indexed.key part.problem (Search.incidence r) mode
         let exact := Cache.pack r
-        if let some prev := seen.find? k then
+        if let some prev := seen.get? k then
           unless prev == exact do throw (IO.userError "aliased residual")
         seen := seen.insert k exact
         union := r ++ union

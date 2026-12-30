@@ -14,7 +14,7 @@ def ends (m : Nat) : Nat × Nat :=
 /-- Color the graph of products. Every variable appearing in multiple
 equations must be on the shared side. Remaining components may be flipped. -/
 def privateSide (n : Nat) (eqs : Array Poly) : Option (Array Bool) := do
-  let mut adj : Array (List Nat) := mkArray n []
+  let mut adj : Array (List Nat) := Array.replicate n []
   let mut seen := 0
   let mut common := 0
   for p in eqs do
@@ -26,8 +26,8 @@ def privateSide (n : Nat) (eqs : Array Poly) : Option (Array Bool) := do
       adj := (adj.modify x (y :: ·)).modify y (x :: ·)
     common := common ||| (support &&& seen)
     seen := seen ||| support
-  let mut marked := mkArray n false
-  let mut xs := mkArray n false
+  let mut marked := Array.replicate n false
+  let mut xs := Array.replicate n false
   let mut queue := #[]
   for j in [:n] do
     if common.testBit j then
@@ -65,12 +65,12 @@ def decompose (xs : Array Bool) (p : Poly) : Equation := Id.run do
     if m == 0 then rhs := rhs ^^^ 1
     else if linear m then
       let v := m.log2
-      if xs[v]! then coeff := coeff.insert v (coeff.findD v 0 ^^^ 1)
+      if xs[v]! then coeff := coeff.insert v (coeff.getD v 0 ^^^ 1)
       else rhs := rhs ^^^ (m <<< 1)
     else
       let (v,w) := ends m
       let (x,y) := if xs[v]! then (v,w) else (w,v)
-      coeff := coeff.insert x (coeff.findD x 0 ^^^ 2^(y+1))
+      coeff := coeff.insert x (coeff.getD x 0 ^^^ 2^(y+1))
   return ⟨coeff.toList.map Prod.snd,rhs⟩
 
 abbrev Space := List Nat
@@ -98,7 +98,7 @@ def impose (space : Space) (equations : List Nat) (fuel : Nat) :
   return (some rows,left)
 
 def add (s : Sum) (key : Space) (w : Int) : Sum :=
-  let z := s.findD key 0 + w
+  let z := s.getD key 0 + w
   if z == 0 then s.erase key else s.insert key z
 
 /-- With Y fixed, a single private row accepts the fraction

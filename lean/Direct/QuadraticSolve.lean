@@ -17,7 +17,7 @@ def coordinates (n : Nat) (basis : Affine.Basis) (fuel : Nat) : Option (Signals 
   let mut p : Signals := #[]
   let mut free := 0
   for v in [1:n+1] do
-    if let some row := basis.pivots.find? v then
+    if let some row := basis.pivots.get? v then
       let mut mask := (row ^^^ 2^v) >>> 1
       let mut a := if row.testBit 0 then [0] else []
       for _ in [:v] do
@@ -66,7 +66,7 @@ def average (n : Nat) (eqs : Array Poly) (st : Stats) : Option (Nat × Stats) :=
     return (a,{st with left, indicators := max st.indicators peak, maxRank := max st.maxRank eqs.size})
   let forms := eqs.map (form n)
   let mut sum : Int := 2^n
-  let mut current := mkArray (n+1) 0
+  let mut current := Array.replicate (n+1) 0
   for k in [1:branches] do
     -- Successive Gray words differ at the least significant set bit of k.
     let j := (k ^^^ (k &&& (k-1))).log2
@@ -103,7 +103,7 @@ def intersection (n : Nat) (eqs : List Poly) (st : Stats) : Option (Nat × Stats
     for _ in [:pivots.size+1] do
       let some m := row.getLast? | break
       if m == 0 then return (0,{stats with left})
-      let some prev := pivots.find? m | do
+      let some prev := pivots.get? m | do
         pivots := pivots.insert m row
         break
       let cost := row.length + prev.length
@@ -119,7 +119,7 @@ Then all images have the same number of witnesses. -/
 def uniformFiber (n : Nat) (s : System) (observe : Array Nat) : Option Nat := do
   let mut b : Affine.Basis := {}
   let mut required := 0
-  for p in s.equations ++ s.disjunctions.join ++ observe.toList.map (fun v => s.signals[v]!) do
+  for p in s.equations ++ s.disjunctions.flatten ++ observe.toList.map (fun v => s.signals[v]!) do
     if p.all linear then
       -- A disjunct alone is not an equality or an observation.
       continue

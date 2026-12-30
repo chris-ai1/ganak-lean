@@ -31,7 +31,7 @@ def shrink (f : Factor) : Factor := Id.run do
         same := false
         break
     if same then
-      vs := vs.eraseIdx j
+      vs := vs.eraseIdxIfInBounds j
       let mut small := #[]
       for m in [:a.size] do
         if m &&& bit == 0 then small := small.push a[m]!
@@ -63,7 +63,7 @@ def join (rank : Array Nat) (cfg : Config) (v : Nat) (bucket : List Factor) (fue
   for f in bucket do
     let mut bits := #[]
     for j in [1:f.vars.size] do
-      let pos ← ns.indexOf? f.vars[j]!
+      let pos ← ns.finIdxOf? f.vars[j]!
       bits := bits.push (2 ^ pos.val)
     plans := plans.push (bits,f.cells)
   let mut result := #[]
@@ -86,7 +86,7 @@ def sequence (i : Input) (cfg : Config) (order : Order.Elimination) :
   for v in [1:i.vars+1] do
     if order.bags[v]!.isEmpty then vs := vs.push v
   -- A variable can be last in its component and have an empty bag.
-  let mut rank := mkArray (i.vars+1) i.vars
+  let mut rank := Array.replicate (i.vars+1) i.vars
   let mut seq := #[]
   for shown in [false,true] do
     for v in vs do
@@ -104,13 +104,13 @@ def groupRows (rank : Array Nat) (rows : Rows) : Groups := Id.run do
     let key := (sorted.map Int.natAbs).toList
     let mut mask := 0
     for x in sorted.reverse do mask := 2*mask + if x < 0 then 1 else 0
-    groups := groups.insert key (mask :: groups.findD key [])
+    groups := groups.insert key (mask :: groups.getD key [])
   return groups
 
 def makeBuckets (i : Input) (rank : Array Nat) (groups : Groups) (fuel : Nat) :
     Option (Buckets × Nat × Nat) := do
   let mut left := fuel
-  let mut buckets : Buckets := mkArray i.vars []
+  let mut buckets : Buckets := Array.replicate i.vars []
   let mut live := 0
   for (key,bad) in groups.toList do
     let vars := key.foldl Array.push #[]
@@ -118,7 +118,7 @@ def makeBuckets (i : Input) (rank : Array Nat) (groups : Groups) (fuel : Nat) :
     live := live+size
     guard (size ≤ left && live ≤ 2000000)
     left := left-size
-    let mut cells := mkArray size one
+    let mut cells := Array.replicate size one
     for m in bad do cells := cells.set! m zero
     let f : Factor := ⟨vars,cells⟩
     buckets := buckets.modify rank[vars[0]!]! (f :: ·)
@@ -208,10 +208,10 @@ private def pieces (cfg : Config) (rank vs : Array Nat) (fs : Array Factor) :
     Counts × Array Piece := Id.run do
   let mut inc : Incidence := {}
   for j in [:fs.size] do
-    for v in fs[j]!.vars do inc := inc.insert v (j :: inc.findD v [])
+    for v in fs[j]!.vars do inc := inc.insert v (j :: inc.getD v [])
   let mut scalar := one
   let mut parts := #[]
-  let mut visited := mkArray fs.size false
+  let mut visited := Array.replicate fs.size false
   let mut seen : HashMap Nat Unit := {}
   for v in vs do
     if !inc.contains v then
@@ -227,7 +227,7 @@ private def pieces (cfg : Config) (rank vs : Array Nat) (fs : Array Factor) :
       if j ≥ queue.size then break
       let x := queue[j]!
       let mut score := if inProj cfg.shown x then 512*fs.size else 0
-      for id in inc.findD x [] do
+      for id in inc.getD x [] do
         let f := fs[id]!
         score := score+2^(9-f.vars.size)
         if visited[id]! then continue
@@ -245,7 +245,7 @@ private def pieces (cfg : Config) (rank vs : Array Nat) (fs : Array Factor) :
 
 /-- Restrict a coordinate without losing multiplicities of earlier sums. -/
 private def slice (f : Factor) (v : Nat) (b : Bool) : Factor := Id.run do
-  let some j := f.vars.indexOf? v | return f
+  let some j := f.vars.finIdxOf? v | return f
   let mut a := #[]
   for m in [:f.cells.size] do
     if m.testBit j.val == b then a := a.push f.cells[m]!
@@ -278,12 +278,12 @@ private def residual (cfg : Config) (rank vs : Array Nat) (fs : Array Factor)
       if scalar.full == 0 then return (zero,left)
     else
       let v := f.vars[0]!
-      pending := pending.insert v (f :: pending.findD v [])
+      pending := pending.insert v (f :: pending.getD v [])
       live := live+f.cells.size
   guard (live ≤ 2000000)
   for k in [:vs.size] do
     let v := vs[k]!
-    let bucket := pending.findD v []
+    let bucket := pending.getD v []
     if bucket.isEmpty then
       scalar := product scalar (unconstrained cfg v)
     else if fits bucket then
@@ -298,7 +298,7 @@ private def residual (cfg : Config) (rank vs : Array Nat) (fs : Array Factor)
         live := live+out.cells.size
         guard (live ≤ 2000000)
         let w := out.vars[0]!
-        pending := pending.insert w (out :: pending.findD w [])
+        pending := pending.insert w (out :: pending.getD w [])
     else
       match depth with
       | 0 => none
@@ -306,7 +306,7 @@ private def residual (cfg : Config) (rank vs : Array Nat) (fs : Array Factor)
         let tail := vs.extract k vs.size
         let mut rest := #[]
         for x in tail do
-          for f in pending.findD x [] do rest := rest.push f
+          for f in pending.getD x [] do rest := rest.push f
         let cost := 20*(tail.size+rest.size)+live
         guard (cost ≤ left)
         left := left-cost

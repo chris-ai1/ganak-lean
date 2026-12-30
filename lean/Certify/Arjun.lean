@@ -39,7 +39,7 @@ theorem lit_congr {σ τ : Assign} {l : Lit} (h : τ l.var = σ l.var) : l.eval 
 theorem all_congr {α} {p q : α → Bool} : ∀ {l : List α}, (∀ x ∈ l, p x = q x) → l.all p = l.all q
   | [], _ => rfl
   | x :: l, h => by
-    rw [List.all_cons, List.all_cons, h x (List.mem_cons_self _ _),
+    rw [List.all_cons, List.all_cons, h x (List.mem_cons_self),
       all_congr fun y hy => h y (List.mem_cons_of_mem _ hy)]
 
 theorem cnf_congr {σ τ : Assign} {F : Cnf} (h : ∀ c ∈ F, ∀ l ∈ c, τ l.var = σ l.var)
@@ -95,16 +95,16 @@ theorem Def.clauses_ok {τ : Assign} {d : Def} (h : d.holds τ) : ∀ c ∈ d.cl
       obtain ⟨l, hl, e⟩ := List.mem_map.mp hc
       subst e
       cases hv : τ v
-      · exact Clause.eval_of_mem (List.mem_cons_self _ _) (by simp only [Lit.eval, hv]; rfl)
+      · exact Clause.eval_of_mem (List.mem_cons_self) (by simp only [Lit.eval, hv]; rfl)
       · rw [hv] at h
-        exact Clause.eval_of_mem (List.mem_cons_of_mem _ (List.mem_cons_self _ _)) (List.all_eq_true.mp h.symm l hl)
+        exact Clause.eval_of_mem (List.mem_cons_of_mem _ (List.mem_cons_self)) (List.all_eq_true.mp h.symm l hl)
     | inr hc =>
       cases List.mem_singleton.mp hc
       cases hv : τ v
       · rw [hv] at h
         obtain ⟨l, hl, e⟩ := exists_of_all_false h.symm
-        exact Clause.eval_of_mem (List.mem_cons_of_mem _ (List.mem_map_of_mem _ hl)) (by rw [Lit.eval_neg, e]; rfl)
-      · exact Clause.eval_of_mem (List.mem_cons_self _ _) (by simp only [Lit.eval, hv]; rfl)
+        exact Clause.eval_of_mem (List.mem_cons_of_mem _ (List.mem_map_of_mem hl)) (by rw [Lit.eval_neg, e]; rfl)
+      · exact Clause.eval_of_mem (List.mem_cons_self) (by simp only [Lit.eval, hv]; rfl)
   | var v l =>
     have h : τ v = l.eval τ := h
     have hc : c = [⟨v, false⟩, l] ∨ c = [⟨v, true⟩, l.neg] := by simpa [Def.clauses] using hc
@@ -112,18 +112,18 @@ theorem Def.clauses_ok {τ : Assign} {d : Def} (h : d.holds τ) : ∀ c ∈ d.cl
     | inl e =>
       subst e
       cases hv : τ v
-      · exact Clause.eval_of_mem (List.mem_cons_self _ _) (by simp only [Lit.eval, hv]; rfl)
-      · exact Clause.eval_of_mem (List.mem_cons_of_mem _ (List.mem_cons_self _ _)) (by rw [← h, hv])
+      · exact Clause.eval_of_mem (List.mem_cons_self) (by simp only [Lit.eval, hv]; rfl)
+      · exact Clause.eval_of_mem (List.mem_cons_of_mem _ (List.mem_cons_self)) (by rw [← h, hv])
     | inr e =>
       subst e
       cases hv : τ v
-      · exact Clause.eval_of_mem (List.mem_cons_of_mem _ (List.mem_cons_self _ _)) (by rw [Lit.eval_neg, ← h, hv]; rfl)
-      · exact Clause.eval_of_mem (List.mem_cons_self _ _) (by simp only [Lit.eval, hv]; rfl)
+      · exact Clause.eval_of_mem (List.mem_cons_of_mem _ (List.mem_cons_self)) (by rw [Lit.eval_neg, ← h, hv]; rfl)
+      · exact Clause.eval_of_mem (List.mem_cons_self) (by simp only [Lit.eval, hv]; rfl)
 
 /-- Which variables were not used yet: only those can be defined. -/
 def isOpen (a : Array Bool) (v : Nat) : Bool := if h : v < a.size then a[v] else false
 
-def close (a : Array Bool) (v : Nat) : Array Bool := if h : v < a.size then a.set ⟨v, h⟩ false else a
+def close (a : Array Bool) (v : Nat) : Array Bool := if h : v < a.size then a.set v false h else a
 
 def closeAll : Array Bool → List Lit → Array Bool
   | a, [] => a
@@ -136,8 +136,8 @@ def closeCnf : Array Bool → Cnf → Array Bool
 theorem isOpen_iff {a : Array Bool} {v : Nat} : isOpen a v = true ↔ a[v]? = some true := by
   unfold isOpen
   split
-  · rename_i h; rw [Array.getElem?_eq_getElem _ _ h]; simp
-  · rename_i h; rw [Array.getElem?_len_le a (Nat.le_of_not_lt h)]; simp
+  · rename_i h; rw [Array.getElem?_eq_getElem h]; simp
+  · rename_i h; rw [Array.getElem?_eq_none (Nat.le_of_not_lt h)]; simp
 
 theorem isOpen_close {a : Array Bool} {i v : Nat} (h : isOpen (close a i) v = true) : isOpen a v = true ∧ v ≠ i := by
   rw [isOpen_iff] at h ⊢
@@ -145,8 +145,8 @@ theorem isOpen_close {a : Array Bool} {i v : Nat} (h : isOpen (close a i) v = tr
   split at h
   · rename_i hi
     by_cases e : i = v
-    · subst e; rw [Array.getElem?_set_eq] at h; cases h
-    · rw [Array.getElem?_set_ne a ⟨i, hi⟩ false e] at h; exact ⟨h, fun x => e x.symm⟩
+    · subst e; rw [Array.getElem?_set_self] at h; cases h
+    · rw [Array.getElem?_set_ne hi e] at h; exact ⟨h, fun x => e x.symm⟩
   · rename_i hi
     exact ⟨h, fun e => hi (e ▸ lt_of_get h)⟩
 
@@ -215,7 +215,7 @@ theorem upd_ne (σ : Assign) {v w : Nat} (b : Bool) (h : w ≠ v) : upd σ v b w
 theorem checkDefs_ok {n : Nat} {P : Nat → Bool} : ∀ {ds : List Def} {k : Nat} {a : Array Bool} {top top' : Nat}, n ≤ top →
     checkDefs n P k a top ds = .ok top' → ∀ σ : Assign,
       ∃ τ, (∀ d ∈ ds, d.holds τ) ∧ ∀ v, v ≤ top → (avail n P a v = false ∨ ∀ l, Def.var v l ∉ ds) → τ v = σ v
-  | [], _, _, _, _, _, _, σ => ⟨σ, ⟨fun d m => absurd m (List.not_mem_nil d), fun _ _ _ => rfl⟩⟩
+  | [], _, _, _, _, _, _, σ => ⟨σ, ⟨fun d m => absurd m (List.not_mem_nil), fun _ _ _ => rfl⟩⟩
   | .node v ls :: ds, k, a, top, top', hn, h, σ => by
     unfold checkDefs at h
     split at h
@@ -262,7 +262,7 @@ theorem checkDefs_ok {n : Nat} {P : Nat → Bool} : ∀ {ds : List Def} {k : Nat
         · have hne : u ≠ v := fun e => by
             cases hc with
             | inl hc => rw [e, hv] at hc; cases hc
-            | inr hc => exact hc l (e ▸ List.mem_cons_self _ _)
+            | inr hc => exact hc l (e ▸ List.mem_cons_self)
           rw [ha u hu (hc.imp (avail_mono fun x => (isOpen_close (isOpen_close x).1).1)
             fun h l m => h l (List.mem_cons_of_mem _ m)), upd_ne _ _ hne]
       · cases h
@@ -270,7 +270,7 @@ theorem checkDefs_ok {n : Nat} {P : Nat → Bool} : ∀ {ds : List Def} {k : Nat
 
 /-- The definitions for an output, or what is wrong. -/
 def checkOutput (n : Nat) (P : Nat → Bool) (G : Cnf) (ds : List Def) : Except String Nat :=
-  checkDefs n P 1 (closeCnf (mkArray (n + 1) true) G) n ds
+  checkDefs n P 1 (closeCnf (Array.replicate (n + 1) true) G) n ds
 
 theorem checkOutput_ok {n P G ds top} (hr : inRange n G = true) (h : checkOutput n P G ds = .ok top) (σ : Assign)
     (e : G.eval σ = true) : ∃ τ, G.eval τ = true ∧ (∀ d ∈ ds, d.holds τ) ∧
@@ -315,18 +315,17 @@ def gather (db : Db) : List Nat → Array Clause → Option Cnf
     | _ => none
 
 theorem gather_ok {db : Db} {τ : Assign} (h : DbOk τ db) : ∀ {ids : List Nat} {acc : Array Clause} {G : Cnf},
-    (∀ c ∈ acc.data, Clause.eval c τ = true) → gather db ids acc = some G → Cnf.eval G τ = true
+    (∀ c ∈ acc.toList, Clause.eval c τ = true) → gather db ids acc = some G → Cnf.eval G τ = true
   | [], acc, _, ha, e => by
     unfold gather at e
     cases e
-    rw [Array.toList_eq]
     exact List.all_eq_true.mpr ha
   | i :: is, acc, G, ha, e => by
     unfold gather at e
     split at e
     · rename_i c hc
       refine gather_ok h (fun d hd => ?_) e
-      rw [Array.push_data, List.mem_append] at hd
+      rw [Array.toList_push, List.mem_append] at hd
       cases hd with
       | inl hd => exact ha d hd
       | inr hd => rw [List.mem_singleton.mp hd]; exact h i c hc
@@ -334,7 +333,7 @@ theorem gather_ok {db : Db} {τ : Assign} (h : DbOk τ db) : ∀ {ids : List Nat
 
 theorem gather_true {I : Assign → Prop} {db : Good I} {ids : List Nat} {G : Cnf} (h : gather db.1 ids #[] = some G)
     {σ : Assign} (s : I σ) : Cnf.eval G σ = true :=
-  gather_ok (db.2 σ s) (fun c hc => absurd hc (List.not_mem_nil c)) h
+  gather_ok (db.2 σ s) (fun c hc => absurd hc (List.not_mem_nil)) h
 
 /-- Is each clause of `F` there, or one with fewer literals? Number 0 is for a tautology. If not, which. -/
 def covers (name : Nat → String) (db : Db) : Nat → Marks → Cnf → List Nat → Option String
@@ -374,12 +373,12 @@ theorem covers_ok {name : Nat → String} {db : Db} {τ : Assign} (h : DbOk τ d
 
 /-- The output and the clauses of the definitions. -/
 def Good.ofOutput (G : Cnf) (ds : List Def) : Good (fun τ => G.eval τ = true ∧ ∀ d ∈ ds, d.holds τ) :=
-  ⟨inputs (G ++ ds.bind Def.clauses), fun _ ⟨g, h⟩ => inputs_ok (by
+  ⟨inputs (G ++ ds.flatMap Def.clauses), fun _ ⟨g, h⟩ => inputs_ok (by
     refine List.all_eq_true.mpr fun c hc => ?_
     cases List.mem_append.mp hc with
     | inl hc => exact List.all_eq_true.mp g c hc
     | inr hc =>
-      obtain ⟨d, hd, hc⟩ := List.mem_bind.mp hc
+      obtain ⟨d, hd, hc⟩ := List.mem_flatMap.mp hc
       exact Def.clauses_ok (h d hd) c hc)⟩
 
 theorem preprocessed {name n P F G ds top ids ids' k m}

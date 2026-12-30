@@ -35,7 +35,7 @@ theorem Arc.eval_agree {S T : Sem} {σ : Assign} : ∀ {a : Arc}, (∀ j, Item.n
     rw [Arc.eval_agree fun j hj => h j (List.mem_cons_of_mem _ hj)]
     have : x.eval S σ = x.eval T σ := by
       cases x with
-      | node j => exact congrFun (h j (List.mem_cons_self _ _)) σ
+      | node j => exact congrFun (h j (List.mem_cons_self)) σ
       | _ => rfl
     rw [this]
 
@@ -44,7 +44,7 @@ theorem Node.eval_agree {S T : Sem} {σ : Assign} {k : Nat} : ∀ {n : Node}, Be
   | [], _, _ => rfl
   | a :: n, hb, h => by
     show (Arc.eval S σ a || Node.eval S σ n) = (Arc.eval T σ a || Node.eval T σ n)
-    rw [Arc.eval_agree fun j hj => h j (hb a (List.mem_cons_self _ _) j hj),
+    rw [Arc.eval_agree fun j hj => h j (hb a (List.mem_cons_self) j hj),
       Node.eval_agree (fun b hm => hb b (List.mem_cons_of_mem _ hm)) h]
 
 /-- In a circuit with children first, a node computes the OR of its arcs over what its children compute. -/
@@ -80,7 +80,7 @@ theorem gather_below {P infos} : ∀ {a : Arc} {vs : List (List Nat)} {c : Nat} 
     split at e
     · rename_i hx
       cases List.mem_cons.mp h with
-      | inl h => subst h; obtain ⟨_, hs, _⟩ := Option.map_eq_some'.mp hx; exact lt_of_get hs
+      | inl h => subst h; obtain ⟨_, hs, _⟩ := Option.map_eq_some_iff.mp hx; exact lt_of_get hs
       | inr h => exact gather_below e j h
     · cases e
 
@@ -152,7 +152,7 @@ structure Work where
   owner : Array Nat
 
 def setOwner (j : Nat) (vs : Packed) (o : Array Nat) : Array Nat :=
-  vs.each (fun o v => if h : v < o.size then o.set ⟨v, h⟩ (j + 1) else o) o
+  vs.each (fun o v => if h : v < o.size then o.set v (j + 1) h else o) o
 
 /-- The child with the most variables. Only a hint: what no other child has must be there, so nobody
 has to go through its variables. -/
@@ -187,7 +187,7 @@ theorem anyIn_ok {m : Marks} : ∀ {c : Clause}, anyIn m c = true → ∃ l ∈ 
   | l :: c, h => by
     unfold anyIn at h
     cases hl : m.has l.code with
-    | true => exact ⟨l, List.mem_cons_self _ _, hl⟩
+    | true => exact ⟨l, List.mem_cons_self, hl⟩
     | false =>
       rw [hl, Bool.false_or] at h
       obtain ⟨k, hk, e⟩ := anyIn_ok h
@@ -204,7 +204,7 @@ def route (F : Array Clause) (i : Nat) (w : Work) (main : Option Nat) : List Nat
         | none => none
         | some j =>
           if h : j < t.size then
-            if w.kids.has j && decide (j < i) then route F i w main xs (t.set ⟨j, h⟩ (x :: t[j])) else none
+            if w.kids.has j && decide (j < i) then route F i w main xs (t.set j (x :: t[j]) h) else none
           else none
 
 def routeArcs (F : Array Clause) (infos : Array Stored) (i : Nat) (xs : List Nat) :
@@ -225,7 +225,7 @@ def descend (F : Array Clause) (infos : Array Stored) (nodes : Array Node) : Nat
       | none => false
       | some nd =>
         let xs := t[i]
-        let t := t.set ⟨i, h⟩ []
+        let t := t.set i [] h
         if xs.isEmpty then descend F infos nodes i t ⟨c, l, k, o⟩
         else match dedup c.clear [] xs with
         | (xs, c) =>
@@ -253,21 +253,21 @@ theorem dedup_mem : ∀ {xs acc : List Nat} {m : Marks}, (∀ y, m.has y = true 
         | inr h => exact .inr h
     · refine dedup_mem (fun z hz => ?_) y ?_
       · cases Marks.has_set hz with
-        | inl e => exact e ▸ List.mem_cons_self _ _
+        | inl e => exact e ▸ List.mem_cons_self
         | inr e => exact List.mem_cons_of_mem _ (hm z e)
       · cases h with
         | inl h => exact .inl (List.mem_cons_of_mem _ h)
         | inr h =>
           cases List.mem_cons.mp h with
-          | inl e => exact .inl (e ▸ List.mem_cons_self _ _)
+          | inl e => exact .inl (e ▸ List.mem_cons_self)
           | inr h => exact .inr h
 
 theorem InTodo.set {t : Todo} {i j x : Nat} {l : List Nat} (hi : i < t.size) (h : InTodo t j x)
-    (hl : i = j → x ∈ l) : InTodo (t.set ⟨i, hi⟩ l) j x := by
+    (hl : i = j → x ∈ l) : InTodo (t.set i l hi) j x := by
   obtain ⟨m, hm, hx⟩ := h
   by_cases e : i = j
-  · subst e; exact ⟨l, Array.getElem?_set_eq _ _ _, hl rfl⟩
-  · exact ⟨m, by rw [Array.getElem?_set_ne t ⟨i, hi⟩ l e]; exact hm, hx⟩
+  · subst e; exact ⟨l, Array.getElem?_set_self _, hl rfl⟩
+  · exact ⟨m, by rw [Array.getElem?_set_ne hi e]; exact hm, hx⟩
 
 /-- What the marks of an arc say. -/
 def WorkOk (a : Arc) (w : Work) : Prop :=
@@ -280,7 +280,7 @@ theorem markArc_ok {infos main} {b : Arc} : ∀ {a : Arc} {w : Work}, WorkOk b w
     unfold markArc
     refine markArc_ok ⟨fun m hm => ?_, h.2⟩ fun x hx => hs x (List.mem_cons_of_mem _ hx)
     cases Marks.has_set hm with
-    | inl e => rw [Lit.code_inj e]; exact hs _ (List.mem_cons_self _ _)
+    | inl e => rw [Lit.code_inj e]; exact hs _ (List.mem_cons_self)
     | inr e => exact h.1 m e
   | .free _ :: a, _, h, hs => by
     unfold markArc
@@ -289,7 +289,7 @@ theorem markArc_ok {infos main} {b : Arc} : ∀ {a : Arc} {w : Work}, WorkOk b w
     unfold markArc
     refine markArc_ok ⟨h.1, fun m hm => ?_⟩ fun x hx => hs x (List.mem_cons_of_mem _ hx)
     cases Marks.has_set hm with
-    | inl e => rw [e]; exact hs _ (List.mem_cons_self _ _)
+    | inl e => rw [e]; exact hs _ (List.mem_cons_self)
     | inr e => exact h.2 m e
 
 /-- Clause number `x` is taken care of on the arc `a`. -/
@@ -332,10 +332,10 @@ theorem route_ok {F i a main} {w : Work} (hw : WorkOk a w) : ∀ {xs : List Nat}
             · rename_i hk
               simp only [Bool.and_eq_true, decide_eq_true_eq] at hk
               obtain ⟨g, h⟩ := route_ok hw e
-              have g0 : Grows t (t.set ⟨j, hj⟩ (x :: t[j])) := fun k y hy => hy.set hj fun e => by
+              have g0 : Grows t (t.set j (x :: t[j]) hj) := fun k y hy => hy.set hj fun e => by
                 subst e
                 obtain ⟨l, hl, hy⟩ := hy
-                rw [Array.getElem?_eq_getElem _ _ hj] at hl
+                rw [Array.getElem?_eq_getElem hj] at hl
                 cases hl
                 exact List.mem_cons_of_mem _ hy
               refine ⟨fun k y hy => g k y (g0 k y hy), fun y hy => ?_⟩
@@ -344,7 +344,7 @@ theorem route_ok {F i a main} {w : Work} (hw : WorkOk a w) : ∀ {xs : List Nat}
               | inl hy =>
                 subst hy
                 exact ⟨c, hc, .inr ⟨j, hk.2, hw.2 j hk.1,
-                  g j y ⟨_, Array.getElem?_set_eq _ _ _, List.mem_cons_self _ _⟩⟩⟩
+                  g j y ⟨_, Array.getElem?_set_self _, List.mem_cons_self⟩⟩⟩
             · cases e
           · cases e
 
@@ -386,7 +386,7 @@ theorem descend_ok {F : Array Clause} {infos : Array Stored} {nodes : Array Node
           by_cases e : i = j
           · subst e
             obtain ⟨m, hm, hx⟩ := hx
-            rw [Array.getElem?_eq_getElem _ _ hi] at hm
+            rw [Array.getElem?_eq_getElem hi] at hm
             cases hm
             have hn : t[i] = [] := by cases hq : t[i] with | nil => rfl | cons y l => rw [hq] at he; cases he
             rw [hn] at hx; cases hx
@@ -399,7 +399,7 @@ theorem descend_ok {F : Array Clause} {infos : Array Stored} {nodes : Array Node
           by_cases e : i = j
           · subst e
             obtain ⟨m, hm, hx⟩ := hx
-            rw [Array.getElem?_eq_getElem _ _ hi] at hm
+            rw [Array.getElem?_eq_getElem hi] at hm
             cases hm
             have hx' := dedup_mem (m := c.clear) (acc := []) (xs := t[i])
               (fun y hy => absurd hy (by rw [Marks.has_clear]; exact Bool.false_ne_true)) x (.inr hx)

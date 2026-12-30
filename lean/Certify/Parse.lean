@@ -26,7 +26,7 @@ def lit (s : String) : Parse Lit := do
   if i = 0 then .error "0 is not a literal"
   return ⟨i.natAbs, i > 0⟩
 
-def words (l : String) : List String := l.split Char.isWhitespace |>.filter (· ≠ "")
+def words (l : String) : List String := l.splitToList Char.isWhitespace |>.filter (· ≠ "")
 
 /-- The weights: that of a literal is its number in `num` over the one in `den`, which is the same for both literals of a
 variable. A variable that is not there has weight 1. What is counted is multiplied by `scale / scaleDen`. -/
@@ -55,7 +55,7 @@ structure Input where
 deriving DecidableEq
 
 def Input.shown (i : Input) : Option (Array Bool) :=
-  i.proj.map fun vs => vs.foldl (fun a v => a.setD v true) (mkArray (i.vars + 1) false)
+  i.proj.map fun vs => vs.foldl (fun a v => a.setIfInBounds v true) (Array.replicate (i.vars + 1) false)
 
 /-- Apart from `shown`, or each lookup would build the table anew. -/
 def inProj (shown : Option (Array Bool)) (v : Nat) : Bool :=
@@ -108,7 +108,7 @@ where
 /-- `a` or `a+bi`, then the 0 that ends the line. Gives the numerator and the denominator. -/
 def weight (s : String) : Parse (Gauss × Nat) := do
   let skip := fun (cs : List Char) => cs.dropWhile Char.isWhitespace
-  let (a, d, cs) ← fraction (skip s.data)
+  let (a, d, cs) ← fraction (skip s.toList)
   let (z, cs) ← match skip cs with
     | '+' :: cs => im a d 1 (skip cs)
     | '-' :: cs => im a d (-1) (skip cs)
@@ -126,11 +126,11 @@ where
 /-- `ws`: the literals and their weights, in the order of the file. The first weight `w` of a variable makes that of its
 other literal `1 - w`, later ones replace it. -/
 def weighting (n : Nat) (ws : List (Lit × Gauss × Nat)) (scale : Gauss × Nat) : Parse Weighting := do
-  let mut t : Array (Option ((Gauss × Nat) × (Gauss × Nat))) := mkArray (n + 1) none
+  let mut t : Array (Option ((Gauss × Nat) × (Gauss × Nat))) := Array.replicate (n + 1) none
   for (l, z, d) in ws do
     if l.var > n then .error s!"variable too large in a weight: {l.var}"
     let (p, q) := (t.getD l.var none).getD (((⟨d - z.re, -z.im⟩, d)), (⟨d - z.re, -z.im⟩, d))
-    t := t.setD l.var (some (if l.pos then ((z, d), q) else (p, (z, d))))
+    t := t.setIfInBounds l.var (some (if l.pos then ((z, d), q) else (p, (z, d))))
   let common := t.map fun
     | none => ((Gauss.one, Gauss.one), 1)
     | some ((a, d), (b, e)) =>
@@ -142,7 +142,7 @@ def weighting (n : Nat) (ws : List (Lit × Gauss × Nat)) (scale : Gauss × Nat)
 /-- What comes after the first `k` words of a line. -/
 def afterWords : Nat → String → String
   | 0, s => s
-  | k + 1, s => afterWords k (s.trimLeft.dropWhile (!Char.isWhitespace ·))
+  | k + 1, s => afterWords k (s.trimAsciiStart.dropWhile (!Char.isWhitespace ·)).toString
 
 /-- DIMACS, strict: the header must be there and be right. -/
 def parseCnf (s : String) : Parse Input := do
@@ -201,7 +201,7 @@ def parseCnf (s : String) : Parse Input := do
 
 def magic : ByteArray := "GNKPROOF".toUTF8
 
-def isProof (b : ByteArray) : Bool := (b.extract 0 8).data == magic.data
+def isProof (b : ByteArray) : Bool := (b.extract 0 8).toList == magic.toList
 
 def tooEarly : String := "the file ends too early"
 
@@ -325,7 +325,7 @@ def Proof.count (p : Proof) (ss : Array Step) : Proof := Id.run do
     match s with
     | .add id _ hs =>
       for h in hs do
-        if let some k := p.place h then use := use.setD k id
+        if let some k := p.place h then use := use.setIfInBounds k id
       p := { p with adds := p.adds + 1, hints := p.hints + hs.length }
     | .define .. => p := { p with defs := p.defs + 1 }
     | .notRoot _ => pure ()
@@ -350,7 +350,7 @@ def Proof.withDeletes (p : Proof) (ss : Array Step) : List Step := Id.run do
 
 def circuitMagic : ByteArray := ⟨#[0x89, 0x42, 0x44, 0x4E, 0x4E, 0x46, 0x0D, 0x0A]⟩
 
-def isCircuit (b : ByteArray) : Bool := (b.extract 0 8).data == circuitMagic.data
+def isCircuit (b : ByteArray) : Bool := (b.extract 0 8).toList == circuitMagic.toList
 
 def u32 (b : ByteArray) (i : Nat) : Parse Nat :=
   if i + 4 ≤ b.size then

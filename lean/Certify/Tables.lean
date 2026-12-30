@@ -44,7 +44,7 @@ theorem sum_upd {f : Assign → Nat} {x : Nat} {b : Bool} : ∀ {V : List Nat} (
     sum V f (upd σ x b) = sum V (fun τ => f (upd τ x b)) σ
   | [], _, _ => rfl
   | v :: V, σ, h => by
-    have hv : v ≠ x := fun e => h (e ▸ List.mem_cons_self _ _)
+    have hv : v ≠ x := fun e => h (e ▸ List.mem_cons_self)
     have hV : x ∉ V := fun m => h (List.mem_cons_of_mem _ m)
     simp only [sum]
     rw [← sum_upd _ hV, ← sum_upd _ hV, upd_comm σ hv true b, upd_comm σ hv false b]
@@ -64,7 +64,7 @@ theorem build_get {n i : Nat} {f : Nat → Nat} (h : i < n) : (build n f).getD i
   have hs : i < (build n f).size := by simpa [build] using h
   unfold Array.getD
   rw [dif_pos hs]
-  exact Array.getElem_ofFn _ _ hs
+  exact Array.getElem_ofFn hs
 
 theorem build_size (n : Nat) (f : Nat → Nat) : (build n f).size = n := by simp [build]
 
@@ -86,7 +86,7 @@ theorem low (b : Bool) (k : Nat) : (b.toNat + 2 * k) % 2 = b.toNat := by cases b
 theorem idx_agree {σ τ : Assign} : ∀ {vs : List Nat}, (∀ v ∈ vs, σ v = τ v) → idx σ vs = idx τ vs
   | [], _ => rfl
   | v :: vs, h => by
-    simp only [idx, h v (List.mem_cons_self _ _), idx_agree fun w m => h w (List.mem_cons_of_mem _ m)]
+    simp only [idx, h v (List.mem_cons_self), idx_agree fun w m => h w (List.mem_cons_of_mem _ m)]
 
 def pos : List Nat → Nat → Nat
   | [], _ => 0
@@ -106,7 +106,7 @@ theorem parity_map {σ τ : Assign} {p : Nat → Nat} : ∀ {vs : List Nat}, (�
     parity τ (vs.map p) = parity σ vs
   | [], _ => rfl
   | v :: vs, h => by
-    simp only [List.map_cons, parity, h v (List.mem_cons_self _ _),
+    simp only [List.map_cons, parity, h v (List.mem_cons_self),
       parity_map fun w m => h w (List.mem_cons_of_mem _ m)]
 
 theorem relabel_eval {σ τ : Assign} {p : Nat → Nat} : ∀ {c : Con}, (∀ f ∈ c, ∀ v ∈ f.vars, τ (p v) = σ v) →
@@ -114,14 +114,14 @@ theorem relabel_eval {σ τ : Assign} {p : Nat → Nat} : ∀ {c : Con}, (∀ f 
   | [], _ => rfl
   | f :: c, h => by
     show (xor (parity τ (f.vars.map p)) f.flip || (relabel p c).eval τ) = (f.eval σ || Con.eval c σ)
-    rw [parity_map (h f (List.mem_cons_self _ _)), relabel_eval fun g m => h g (List.mem_cons_of_mem _ m)]; rfl
+    rw [parity_map (h f (List.mem_cons_self)), relabel_eval fun g m => h g (List.mem_cons_of_mem _ m)]; rfl
 
 theorem relabel_all {σ τ : Assign} {p : Nat → Nat} : ∀ {R : List Con},
     (∀ c ∈ R, ∀ f ∈ c, ∀ v ∈ f.vars, τ (p v) = σ v) → evalAll (R.map (relabel p)) τ = evalAll R σ
   | [], _ => rfl
   | c :: R, h => by
     show ((relabel p c).eval τ && evalAll (R.map (relabel p)) τ) = (c.eval σ && evalAll R σ)
-    rw [relabel_eval (h c (List.mem_cons_self _ _)), relabel_all fun d m => h d (List.mem_cons_of_mem _ m)]
+    rw [relabel_eval (h c (List.mem_cons_self)), relabel_all fun d m => h d (List.mem_cons_of_mem _ m)]
 
 structure Table where
   vars : List Nat
@@ -171,7 +171,7 @@ theorem lin_double (σ : Assign) (e w : Nat → Nat) : ∀ s, lin σ (fun v => e
 theorem lin_miss (σ : Assign) {u : Nat} : ∀ {s}, u ∉ s → lin σ (fun v => if u = v then 1 else 0) s = 0
   | [], _ => rfl
   | v :: s, h => by
-    have h1 : u ≠ v := fun e => h (e ▸ List.mem_cons_self _ _)
+    have h1 : u ≠ v := fun e => h (e ▸ List.mem_cons_self)
     simp only [lin, lin_miss σ fun m => h (List.mem_cons_of_mem _ m), if_neg h1]; split <;> rfl
 
 theorem lin_one (σ : Assign) {u : Nat} : ∀ {s}, Fresh s → u ∈ s →
@@ -188,7 +188,7 @@ theorem lin_idx (σ : Assign) {s : List Nat} (hf : Fresh s) : ∀ {us : List Nat
   | [], _ => lin_zero σ s
   | u :: us, h => by
     show lin σ (fun v => (if u = v then 1 else 0) + 2 * weight us v) s = _
-    rw [lin_double, lin_one σ hf (h u (List.mem_cons_self _ _)),
+    rw [lin_double, lin_one σ hf (h u (List.mem_cons_self)),
       lin_idx σ hf fun w m => h w (List.mem_cons_of_mem _ m)]; rfl
 
 def mul (out ix cells : Array Nat) : Array Nat :=
@@ -212,7 +212,7 @@ theorem mulAll_get {σ : Assign} {s : List Nat} (hf : Fresh s) : ∀ {ts : List 
     unfold mulAll
     rw [mulAll_get hf (by unfold mul; rw [build_size, hs]) fun u m => h u (List.mem_cons_of_mem _ m)]
     unfold mul
-    rw [build_get (by rw [hs]; exact idx_lt σ s), proj_get, lin_idx σ hf (h t (List.mem_cons_self _ _))]
+    rw [build_get (by rw [hs]; exact idx_lt σ s), proj_get, lin_idx σ hf (h t (List.mem_cons_self))]
     simp only [prod, Table.eval]
     split
     · rename_i e; rw [e]; simp
@@ -242,7 +242,7 @@ theorem collect_fresh {x : Nat} : ∀ {vs s : List Nat}, Fresh (x :: s) → Fres
       | inr m => exact h.1 m
 
 def sumOut (x : Nat) (cs : List Con) (ts : List Table) : Option Table :=
-  let s := collect x [] (cs.bind (·.bind (·.vars)) ++ ts.bind (·.vars))
+  let s := collect x [] (cs.flatMap (·.flatMap (·.vars)) ++ ts.flatMap (·.vars))
   let full := x :: s
   if s.length ≤ maxWidth ∧ cs.all (·.within full.contains) ∧ ts.all (·.vars.all full.contains) then
     let cs' := cs.map (relabel (pos full))
@@ -254,8 +254,8 @@ theorem sumOut_eval {x : Nat} {cs : List Con} {ts : List Table} {t : Table} (h :
     bucket cs ts (upd σ x true) + bucket cs ts (upd σ x false) = t.eval σ := by
   unfold sumOut at h
   simp only at h
-  have hf := collect_fresh (x := x) (s := []) (vs := cs.bind (·.bind (·.vars)) ++ ts.bind (·.vars))
-    ⟨List.not_mem_nil x, trivial⟩
+  have hf := collect_fresh (x := x) (s := []) (vs := cs.flatMap (·.flatMap (·.vars)) ++ ts.flatMap (·.vars))
+    ⟨List.not_mem_nil, trivial⟩
   revert h hf
   generalize collect x [] _ = s
   intro h hf
@@ -294,7 +294,7 @@ theorem getD_modify {α} (a : Array (List α)) {i : Nat} (g : List α → List �
   by_cases hk : k < a.size
   · rw [dif_pos hk, dif_pos (by rw [Array.size_modify]; exact hk)]
     show (a.modify i g)[k]'_ = _
-    exact Array.get_modify hk
+    exact Array.getElem_modify _
   · rw [dif_neg hk, dif_neg (by rw [Array.size_modify]; exact hk), if_neg (by omega)]
 
 theorem rest_table {C : Array (List Con)} {T : Array (List Table)} {t : Table} {r : Nat} (hr : r < T.size) (σ : Assign) :
@@ -335,7 +335,7 @@ def Good (rk : Nat → Nat) (C : Array (List Con)) (T : Array (List Table)) : Pr
 theorem prod_agree {σ τ : Assign} : ∀ {ts : List Table}, (∀ t ∈ ts, ∀ v ∈ t.vars, σ v = τ v) → prod ts σ = prod ts τ
   | [], _ => rfl
   | t :: ts, h => by
-    simp only [prod, Table.eval, idx_agree (h t (List.mem_cons_self _ _)),
+    simp only [prod, Table.eval, idx_agree (h t (List.mem_cons_self)),
       prod_agree fun u m => h u (List.mem_cons_of_mem _ m)]
 
 theorem rest_upd {rk : Nat → Nat} {C : Array (List Con)} {T : Array (List Table)} (g : Good rk C T) {x : Nat}
@@ -352,7 +352,7 @@ def first (rk : Nat → Nat) : Nat → List Nat → Nat
   | m, v :: vs => first rk (min m (rk v)) vs
 
 theorem first_le {rk : Nat → Nat} : ∀ {vs : List Nat} {m : Nat}, first rk m vs ≤ m ∧ ∀ v ∈ vs, first rk m vs ≤ rk v
-  | [], m => ⟨Nat.le_refl _, fun _ h => absurd h (List.not_mem_nil _)⟩
+  | [], m => ⟨Nat.le_refl _, fun _ h => absurd h (List.not_mem_nil)⟩
   | v :: vs, m => by
     have ih := first_le (rk := rk) (vs := vs) (m := min m (rk v))
     unfold first
@@ -434,7 +434,7 @@ theorem loop_ok {rk : Nat → Nat} {n : Nat} {C : Array (List Con)} {U : List Na
 def place (rk : Nat → Nat) (n : Nat) : List Con → Array (List Con) → Nat → Option (Array (List Con) × Nat)
   | [], C, k => some (C, k)
   | c :: R, C, k =>
-    let vs := c.bind (·.vars)
+    let vs := c.flatMap (·.vars)
     let r := first rk n vs
     if r < n ∧ r < C.size then place rk n R (C.modify r (c :: ·)) k
     else if vs = [] then place rk n R C (if c.eval (fun _ => false) then k else 0)
@@ -457,7 +457,7 @@ theorem place_ok {rk : Nat → Nat} {n : Nat} {T : Array (List Table)} : ∀ {R 
         split at hd
         · rename_i e
           cases List.mem_cons.mp hd with
-          | inl e' => subst e'; exact e ▸ first_le.2 v (List.mem_bind.mpr ⟨f, hf, hv⟩)
+          | inl e' => subst e'; exact e ▸ first_le.2 v (List.mem_flatMap.mpr ⟨f, hf, hv⟩)
           | inr hd => exact (g i).1 d hd f hf v hv
         · exact (g i).1 d hd f hf v hv, (g i).2⟩
       refine ⟨ih.1, fun σ => ?_⟩
@@ -467,7 +467,7 @@ theorem place_ok {rk : Nat → Nat} {n : Nat} {T : Array (List Table)} : ∀ {R 
         have ih := place_ok h g
         refine ⟨ih.1, fun σ => ?_⟩
         have : c.eval (fun _ => false) = c.eval σ := Con.eval_agree fun f hf v hv => by
-          have := List.mem_bind.mpr ⟨f, hf, hv⟩
+          have := List.mem_flatMap.mpr ⟨f, hf, hv⟩
           rw [e] at this; cases this
         rw [ih.2, cons, this, Nat.mul_assoc]
         cases c.eval σ <;> simp [Bool.toNat]
@@ -477,7 +477,7 @@ theorem place_ok {rk : Nat → Nat} {n : Nat} {T : Array (List Table)} : ∀ {R 
 
 def setAll : List Nat → Nat → Array Nat → Array Nat
   | [], _, a => a
-  | x :: xs, j, a => setAll xs (j + 1) (a.setD x j)
+  | x :: xs, j, a => setAll xs (j + 1) (a.setIfInBounds x j)
 
 def ranked (rk : Nat → Nat) : Nat → List Nat → Bool
   | _, [] => true
@@ -492,9 +492,9 @@ theorem ranked_ok {rk : Nat → Nat} : ∀ {xs : List Nat} {j : Nat}, ranked rk 
 
 theorem perm_of_mem : ∀ {B A : List Nat}, Fresh A → Fresh B → (∀ v, v ∈ A ↔ v ∈ B) → Perm A B
   | [], [], _, _, _ => .nil
-  | [], a :: A, _, _, h => absurd ((h a).mp (List.mem_cons_self _ _)) (List.not_mem_nil _)
+  | [], a :: A, _, _, h => absurd ((h a).mp (List.mem_cons_self)) (List.not_mem_nil)
   | x :: B, A, ha, hb, h => by
-    refine .trans (perm_front ha ((h x).mpr (List.mem_cons_self _ _))) (.cons x (perm_of_mem (ha.filter _) hb.2 fun v => ?_))
+    refine .trans (perm_front ha ((h x).mpr (List.mem_cons_self))) (.cons x (perm_of_mem (ha.filter _) hb.2 fun v => ?_))
     constructor
     · intro m
       have := List.mem_filter.mp m
@@ -531,9 +531,9 @@ theorem at_mem {l : List Nat} {rk : Nat → Nat} {x : Nat} (h : at_ (ofList l) r
   have h : (ofList l)[rk x]? = some x := eq_of_beq h
   rw [ofList_eq] at h
   have hi := lt_of_get h
-  rw [Array.getElem?_eq_getElem _ _ hi] at h
+  rw [Array.getElem?_eq_getElem hi] at h
   have e : (l[rk x]'hi) = x := by injection h
-  exact e ▸ List.getElem_mem l _ hi
+  exact e ▸ List.getElem_mem hi
 
 /-- `rk` is meant to give the place in `order`, `rv` that in `V`; both are checked. -/
 def solveWith (rk rv : Nat → Nat) (order V : List Nat) (R : List Con) : Option Nat :=
@@ -541,10 +541,10 @@ def solveWith (rk rv : Nat → Nat) (order V : List Nat) (R : List Con) : Option
   let os := ofList order
   let vs := ofList V
   if ranked rk 0 order ∧ order.all (at_ vs rv) ∧ V.all (fun v => n ≤ rk v || at_ os rk v) then
-    match place rk n R (mkArray n []) 1 with
+    match place rk n R (Array.replicate n []) 1 with
     | none => none
     | some (C, k) =>
-      match loop rk n C order 0 (mkArray n []) k with
+      match loop rk n C order 0 (Array.replicate n []) k with
       | none => none
       | some k => some (k * 2 ^ (V.filter fun v => n ≤ rk v).length)
   else none
@@ -552,17 +552,17 @@ def solveWith (rk rv : Nat → Nat) (order V : List Nat) (R : List Con) : Option
 def solve (order V : List Nat) (R : List Con) : Option Nat :=
   let n := order.length
   let size := V.foldl max 0 + 1
-  let a := setAll order 0 (mkArray size n)
-  let b := setAll V 0 (mkArray size 0)
+  let a := setAll order 0 (Array.replicate size n)
+  let b := setAll V 0 (Array.replicate size 0)
   solveWith (a.getD · n) (b.getD · 0) order V R
 
-theorem getD_empty {α} (n i : Nat) : (mkArray n ([] : List α)).getD i [] = [] := by
+theorem getD_empty {α} (n i : Nat) : (Array.replicate n ([] : List α)).getD i [] = [] := by
   unfold Array.getD
   split
-  · exact Array.getElem_mkArray ..
+  · exact Array.getElem_replicate ..
   · rfl
 
-theorem rest_empty (n : Nat) (σ : Assign) : ∀ m j, rest (mkArray n []) (mkArray n []) m j σ = 1
+theorem rest_empty (n : Nat) (σ : Assign) : ∀ m j, rest (Array.replicate n []) (Array.replicate n []) m j σ = 1
   | 0, _ => rfl
   | m + 1, j => by simp only [rest, rest_empty n σ m, getD_empty]; rfl
 
@@ -581,13 +581,13 @@ theorem solveWith_sound (rk rv : Nat → Nat) (order : List Nat) : Sound (solveW
       · cases h
       · rename_i b hl
         cases h
-        have hp := place_ok (T := mkArray order.length []) hp fun i => by
+        have hp := place_ok (T := Array.replicate order.length []) hp fun i => by
           simp only [getD_empty]
-          exact ⟨fun _ m => absurd m (List.not_mem_nil _), fun _ m => absurd m (List.not_mem_nil _)⟩
+          exact ⟨fun _ m => absurd m (List.not_mem_nil), fun _ m => absurd m (List.not_mem_nil)⟩
         have hl := loop_ok (U := V.filter fun v => order.length ≤ rk v)
           (fun u m => by simpa using (List.mem_filter.mp m).2) hl h1 (Nat.zero_add _) hp.1 σ
         rw [← hl, ← sum_count]
-        have e : (fun τ => (evalAll R τ).toNat) = fun τ => a * rest C (mkArray order.length []) order.length 0 τ :=
+        have e : (fun τ => (evalAll R τ).toNat) = fun τ => a * rest C (Array.replicate order.length []) order.length 0 τ :=
           funext fun τ => by rw [hp.2, rest_empty]; simp
         rw [e]
         have p := perm_partition (fun v => !decide (order.length ≤ rk v)) V
@@ -654,15 +654,15 @@ theorem count_cut {V : List Nat} {y : Nat} {A R : List Con} {a b : Con} (hy : y 
   have value : ∀ τ k, evalAll ((defs y a ++ A) ++ (⟨[y], false⟩ :: b) :: R) (upd τ y k) =
       ((k == a.eval τ) && (evalAll A τ && ((k || b.eval τ) && evalAll R τ))) := by
     intro τ k
-    have mid : (a ++ b) ∈ A ++ (a ++ b) :: R := List.mem_append_of_mem_right _ (List.mem_cons_self _ _)
+    have mid : (a ++ b) ∈ A ++ (a ++ b) :: R := List.mem_append_right _ (List.mem_cons_self)
     have ea : a.eval (upd τ y k) = a.eval τ := Con.eval_agree fun f hf v hv =>
-      ne τ v k (ho _ mid f (List.mem_append_of_mem_left _ hf) v hv)
+      ne τ v k (ho _ mid f (List.mem_append_left _ hf) v hv)
     have eb : b.eval (upd τ y k) = b.eval τ := Con.eval_agree fun f hf v hv =>
-      ne τ v k (ho _ mid f (List.mem_append_of_mem_right _ hf) v hv)
+      ne τ v k (ho _ mid f (List.mem_append_right _ hf) v hv)
     have eA : evalAll A (upd τ y k) = evalAll A τ := evalAll_agree fun c hc f hf v hv =>
-      ne τ v k (ho c (List.mem_append_of_mem_left _ hc) f hf v hv)
+      ne τ v k (ho c (List.mem_append_left _ hc) f hf v hv)
     have eR : evalAll R (upd τ y k) = evalAll R τ := evalAll_agree fun c hc f hf v hv =>
-      ne τ v k (ho c (List.mem_append_of_mem_right _ (List.mem_cons_of_mem _ hc)) f hf v hv)
+      ne τ v k (ho c (List.mem_append_right _ (List.mem_cons_of_mem _ hc)) f hf v hv)
     have ey : upd τ y k y = k := if_pos rfl
     rw [List.append_assoc, evalAll_append, split, defs_eval, ea, eA, eR, ey]
     show _ = _
@@ -706,10 +706,10 @@ theorem cutAll_ok (K : Nat) : ∀ (fuel : Nat) (V : List Nat) (y : Nat) (A R : L
       generalize c.drop (K - 1) = b
       intro e
       subst e
-      have mid : (a ++ b) ∈ A ++ (a ++ b) :: R := List.mem_append_of_mem_right _ (List.mem_cons_self _ _)
+      have mid : (a ++ b) ∈ A ++ (a ++ b) :: R := List.mem_append_right _ (List.mem_cons_self)
       have ha : ∀ f ∈ a, ∀ v ∈ f.vars, v ∈ y :: V := fun f hf v hv =>
-        List.mem_cons_of_mem _ (ho _ mid f (List.mem_append_of_mem_left _ hf) v hv)
-      have one : ∀ v ∈ [y], v ∈ y :: V := fun v m => by cases List.mem_singleton.mp m; exact List.mem_cons_self _ _
+        List.mem_cons_of_mem _ (ho _ mid f (List.mem_append_left _ hf) v hv)
+      have one : ∀ v ∈ [y], v ∈ y :: V := fun v m => by cases List.mem_singleton.mp m; exact List.mem_cons_self
       have ih := cutAll_ok K fuel (y :: V) (y + 1) (defs y a ++ A) ((⟨[y], false⟩ :: b) :: R) ⟨hy, hf⟩
         (fun v m => by
           cases List.mem_cons.mp m with
@@ -732,19 +732,19 @@ theorem cutAll_ok (K : Nat) : ∀ (fuel : Nat) (V : List Nat) (y : Nat) (A R : L
                 cases List.mem_cons.mp hf with
                 | inl e => subst e; exact ha g hg v hv
                 | inr hf => cases List.mem_singleton.mp hf; exact one v hv
-            | inr hd => exact List.mem_cons_of_mem _ (ho d (List.mem_append_of_mem_left _ hd) f hf v hv)
+            | inr hd => exact List.mem_cons_of_mem _ (ho d (List.mem_append_left _ hd) f hf v hv)
           | inr hd =>
             cases List.mem_cons.mp hd with
             | inl e =>
               subst e
               cases List.mem_cons.mp hf with
               | inl e => subst e; exact one v hv
-              | inr hf => exact List.mem_cons_of_mem _ (ho _ mid f (List.mem_append_of_mem_right _ hf) v hv)
-            | inr hd => exact List.mem_cons_of_mem _ (ho d (List.mem_append_of_mem_right _ (List.mem_cons_of_mem _ hd)) f hf v hv))
+              | inr hf => exact List.mem_cons_of_mem _ (ho _ mid f (List.mem_append_right _ hf) v hv)
+            | inr hd => exact List.mem_cons_of_mem _ (ho d (List.mem_append_right _ (List.mem_cons_of_mem _ hd)) f hf v hv))
       exact ⟨ih.1, ih.2.1, fun σ => by rw [ih.2.2, count_cut hy ho]⟩
 
 theorem le_max : ∀ {l : List Nat} {m : Nat}, m ≤ l.foldl max m ∧ ∀ v ∈ l, v ≤ l.foldl max m
-  | [], _ => ⟨Nat.le_refl _, fun _ h => absurd h (List.not_mem_nil _)⟩
+  | [], _ => ⟨Nat.le_refl _, fun _ h => absurd h (List.not_mem_nil)⟩
   | x :: l, m => by
     have ih := le_max (l := l) (m := max m x)
     refine ⟨Nat.le_trans (Nat.le_max_left _ _) ih.1, fun v h => ?_⟩

@@ -27,22 +27,22 @@ def decode (rs : Rows) : Option (Nat × Nat × HashMap Graph Nat) := do
   let mut graphs : HashMap Graph Nat := {}
   let inc := incidence edges
   for p in components ⟨none,none⟩ (edges.foldl Array.push #[]) inc do
-    let mut g := mkArray r 0
+    let mut g := Array.replicate r 0
     for v in p.vars do
-      let some i := owner.find? v <|> owner.find? (-(v:Int)) | none
+      let some i := owner.get? v <|> owner.get? (-(v:Int)) | none
       guard (g[i]! == 0)
       g := g.set! i (2^i)
     for c in p.rows do
       let [a,b] := c | none
-      let i ← owner.find? (-a)
-      let j ← owner.find? (-b)
+      let i ← owner.get? (-a)
+      let j ← owner.get? (-b)
       g := g.modify i (· ||| 2^j)
       g := g.modify j (· ||| 2^i)
-    graphs := graphs.insert g (1+graphs.findD g 0)
+    graphs := graphs.insert g (1+graphs.getD g 0)
   for (x,i) in owner.toList do
     if inc.contains x.natAbs then continue
-    let g := (mkArray r 0).set! i (2^i)
-    graphs := graphs.insert g (1+graphs.findD g 0)
+    let g := (Array.replicate r 0).set! i (2^i)
+    graphs := graphs.insert g (1+graphs.getD g 0)
   return (r,owner.size,graphs)
 
 /-- For each subset of enabled rows, count the independent sets
@@ -64,7 +64,7 @@ def run (i : Input) (fuel : Nat) : Option Answer := do
   let (r,used,graphs) ← decode (← normalize i)
   let size := 2^r
   guard (size*(1+r+graphs.size*(used/64+8)) ≤ fuel-cost && size*(1+used/64) ≤ 4000000)
-  let mut products := mkArray size 1
+  let mut products := Array.replicate size 1
   for (g,k) in graphs.toList do
     let t := independent g
     for m in [:size] do products := products.modify m (· * t[m]!^k)

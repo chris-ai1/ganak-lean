@@ -47,21 +47,21 @@ def closure (rows : Rows) (fuel : Nat) :
     | _ => pure ()
     for x in c do
       mask := mask ^^^ code x
-      occ := occ.insert x (j :: occ.findD x [])
+      occ := occ.insert x (j :: occ.getD x [])
     sizes := sizes.push c.length
     masks := masks.push mask
   let mut t : Search.Trail := {}
-  let mut sat := mkArray sizes.size false
+  let mut sat := Array.replicate sizes.size false
   for k in [:3*volume rows] do
     if k == todo.size then break
     let x := todo[k]!
     let sign := decide (x>0)
-    if let some prev := t.find? x.natAbs then
+    if let some prev := t.get? x.natAbs then
       if prev != sign then return (none,left)
       continue
     t := t.insert x.natAbs sign
-    let yes := occ.findD x []
-    let no := occ.findD (-x) []
+    let yes := occ.getD x []
+    let no := occ.getD (-x) []
     let price := 1+yes.length+no.length
     guard (price ≤ left)
     left := left-price

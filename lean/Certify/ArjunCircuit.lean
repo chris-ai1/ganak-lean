@@ -18,16 +18,16 @@ structure Compiled (n : Nat) (P O : Nat → Bool) (F : Cnf) (nodes : Array Node)
   count : projCount n P F = c
   sub : Sub n P O
   det : Det n F P O
-  equiv : ∀ σ, projSem O nodes.data root σ = existsOver (((List.range n).map (· + 1)).filter (!O ·)) F.eval σ
+  equiv : ∀ σ, projSem O nodes.toList root σ = existsOver (((List.range n).map (· + 1)).filter (!O ·)) F.eval σ
   /-- A model of the circuit is one of the input once the defined variables have the values of their definitions. -/
-  defs : ∀ σ, sem nodes.data root σ = true → ∃ τ, F.eval τ = true ∧ (∀ d ∈ ds, d.holds τ) ∧
+  defs : ∀ σ, sem nodes.toList root σ = true → ∃ τ, F.eval τ = true ∧ (∀ d ∈ ds, d.holds τ) ∧
     ∀ v, v ≤ n → (O v = true ∨ v = 0 ∨ ∀ l, Def.var v l ∉ ds) → τ v = σ v
-  bwd : ∀ τ, sem nodes.data root τ = true → (∀ d ∈ ds, d.holds τ) → F.eval τ = true
-  checked : ∃ G k, checkReverse n O G nodes.data root = some k
+  bwd : ∀ τ, sem nodes.toList root τ = true → (∀ d ∈ ds, d.holds τ) → F.eval τ = true
+  checked : ∃ G k, checkReverse n O G nodes.toList root = some k
 
 /-- One more pass over the circuit gives the weighted count, whatever the weights are. -/
 theorem Compiled.weight {n P O F nodes root ds c} (h : Compiled n P O F nodes root ds c) (w : Weights) :
-    projWeight n P w F = weigh (inside P w) O nodes.data root := by
+    projWeight n P w F = weigh (inside P w) O nodes.toList root := by
   obtain ⟨G, k, hc⟩ := h.checked
   rw [← projWeight_inside, ← Det.projWeight_eq h.sub h.det fun v b p => by unfold inside; rw [p]; rfl,
     ← checkReverse_weight hc (inside P w) fun _ => false, projWeight]
@@ -138,11 +138,11 @@ def sameDefs (ds cs : List Def) : Option String :=
   (differ 0 (nodesFirst ds) cs).map fun k =>
     s!"definition {k + 1} of the circuit is {what k cs}, but in the proof of arjun it is {what k (nodesFirst ds)}"
 where
-  what (k : Nat) (l : List Def) : String := ((l.get? k).map Def.show).getD "nothing"
+  what (k : Nat) (l : List Def) : String := (l[k]?.map Def.show).getD "nothing"
 
 theorem sameDefs_ok {ds cs : List Def} (h : sameDefs ds cs = none) (d : Def) : d ∈ cs ↔ d ∈ ds := by
   unfold sameDefs at h
-  rw [← differ_ok (Option.map_eq_none'.mp h)]
+  rw [← differ_ok (Option.map_eq_none_iff.mp h)]
   exact mem_nodesFirst
 
 /-- What the circuit was made from: the output of Arjun, or the CNF itself. -/
@@ -163,7 +163,7 @@ def Pre.self {n P F} (h : inRange n F = true) : Pre n P F where
   ok := {
     fwd := fun _ e => e
     bwd := fun _ e _ => e
-    defs := fun σ e => ⟨σ, e, fun _ m => absurd m (List.not_mem_nil _), fun _ _ _ => rfl⟩
+    defs := fun σ e => ⟨σ, e, fun _ m => absurd m (List.not_mem_nil), fun _ _ _ => rfl⟩
     range := h }
 
 /-- As `checkExtIO`, for the CNF that Arjun got. `cs`: the definitions of the circuit. -/

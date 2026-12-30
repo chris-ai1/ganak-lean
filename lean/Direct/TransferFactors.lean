@@ -5,7 +5,7 @@ namespace Direct.Transfer
 open Anchor
 
 def transpose (g : Vec) : Vec := Id.run do
-  let mut h := mkArray g.size 0
+  let mut h := Array.replicate g.size 0
   for i in [:g.size] do
     for j in [:g.size] do
       if g[i]!.testBit j then h := h.modify j (· ||| 2^i)
@@ -14,7 +14,7 @@ def transpose (g : Vec) : Vec := Id.run do
 /-- A 2-regular bipartite graph decomposes into alternating cycles.
 Each cycle independently chooses which of its edges starts matching 1. -/
 def cycles (g : Vec) : Nat := Id.run do
-  let mut seen := mkArray g.size false
+  let mut seen := Array.replicate g.size false
   let mut ways := 1
   for i in [:g.size] do
     if seen[i]! then continue
@@ -39,7 +39,7 @@ partial def plain (g : Vec) : M Nat := do
   if d ≤ 1 then return 1
   if d == 2 then return cycles g
   let key := (transpose g).qsort (· > ·)
-  if let some z := (← get).factors.find? key then return z
+  if let some z := (← get).factors.get? key then return z
   let z ← removeMatching g #[] (full g.size)
   guard ((← get).factors.size < 100000)
   modify fun s => {s with factors := s.factors.insert key z}

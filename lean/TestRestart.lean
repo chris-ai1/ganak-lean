@@ -29,7 +29,7 @@ def groupRows (j : Nat) : List Cube :=
 
 def exercise (policy : Schedule.Policy) (cap limit : Nat) : IO (Nat × Nat × Nat) := do
   let groups := 36
-  let rs := (List.range groups).bind groupRows
+  let rs := (List.range groups).flatMap groupRows
   let i := input (4*groups) rs
   let cfg := { Shared.raw with
     schedule := { policy, first := 2, cap, maxRestarts := limit, reduceEvery := 1,

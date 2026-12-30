@@ -32,14 +32,14 @@ off-axis conflicts must be exactly the same symmetric column relation.
 Distinct groups must have no off-axis conflicts. -/
 def layout (p : Problem) (rows cols : Matrix) : Option Groups := do
   let q := p.q
-  let zero := mkArray q 0
-  let mut col := mkArray p.m 0
+  let zero := Array.replicate q 0
+  let mut col := Array.replicate p.m 0
   for j in [:q] do
     for v in cols[j]! do col := col.set! v j
-  let mut cells := mkArray q zero
+  let mut cells := Array.replicate q zero
   for i in [:q] do
     for v in rows[i]! do cells := cells.modify i (·.set! col[v]! v)
-  let mut links := mkArray q (mkArray q zero)
+  let mut links := Array.replicate q (Array.replicate q zero)
   for i in [:q] do
     for j in [:i] do
       let mut graph := zero
@@ -54,7 +54,7 @@ def layout (p : Problem) (rows cols : Matrix) : Option Groups := do
       links := links.modify j (·.set! i graph)
   let mut groups : Groups := #[]
   let mut singles := 0
-  let mut done := mkArray q false
+  let mut done := Array.replicate q false
   for i in [:q] do
     if done[i]! then continue
     let mut comp := #[i]
@@ -108,10 +108,10 @@ partial def partitions (p : Problem) (through : Array Matrix) (rows cols : Matri
 def axes (p : Problem) : M Groups := do
   guard (p.q ≥ 3 && p.q ≤ 9 && p.m == p.q*p.q)
   let cliques ← lines p #[] (Array.range p.m) #[]
-  let mut through := mkArray p.m #[]
+  let mut through := Array.replicate p.m #[]
   for c in cliques do
     for v in c do through := through.modify v (·.push c)
-  let empty := mkArray p.m 0
+  let empty := Array.replicate p.m 0
   let some fit ← partitions p through #[] #[] empty empty | failure
   return fit
 

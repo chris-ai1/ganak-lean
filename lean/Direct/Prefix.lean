@@ -50,7 +50,7 @@ private def rank (score : Array Nat) (xs : Array Nat) : Array Nat :=
 control many guards. This only changes the deterministic decision order. -/
 private def selectOrder (n : Nat) (rows : Search.Rows) (cfg : Config) :
     Option (Array Nat) := do
-  let mut score := mkArray (n+1) 0
+  let mut score := Array.replicate (n+1) 0
   let mut binary : HashMap (Int × Int) Unit := {}
   for row in rows do
     let w := 1+256/row.length
@@ -70,9 +70,9 @@ private def selectOrder (n : Nat) (rows : Search.Rows) (cfg : Config) :
     order := rank score order
   guard (!order.isEmpty || rows.isEmpty || rows.any List.isEmpty)
   if !cfg.indicators.isEmpty then return order
-  let mut guards := mkArray (n+1) false
+  let mut guards := Array.replicate (n+1) false
   for v in order do guards := guards.set! v true
-  let mut weight := mkArray (n+1) 0
+  let mut weight := Array.replicate (n+1) 0
   for row in rows do
     let y :: xs := row.reverse | continue
     if y ≥ 0 || !guards[y.natAbs]! || xs.length < 2 then continue
@@ -141,7 +141,7 @@ private def coreCount (n : Nat) (rs : Search.Rows) (quota : Nat) (mode : Backend
 Store only the active core's count. The free factor can vary by cube. -/
 private def residual (rows : Search.Rows) (db : Jump.State) (cache : Cache.State)
     (quota : Nat) (mode : Backend) (signedKeys : Bool) : Option (Option Nat × Cache.State × Nat × Backend) := do
-  let mut ids := mkArray db.values.size (0 : Nat)
+  let mut ids := Array.replicate db.values.size (0 : Nat)
   let mut n : Nat := 0
   let mut core := #[]
   for row in rows do

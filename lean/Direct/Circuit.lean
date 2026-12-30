@@ -71,7 +71,7 @@ def conjunction (bins : HashMap (Int × Int) Nat) (c : List Int) (id : Nat)
   let mut term := []
   for x in c do
     if x == out then continue
-    let j ← bins.find? (pair (-out) (-x))
+    let j ← bins.get? (pair (-out) (-x))
     ids := j :: ids
     term := (-x) :: term
   return ⟨out,term.map Int.natAbs,[term],ids⟩
@@ -82,16 +82,16 @@ def detect (n : Nat) (cs : Array (List Int)) : Array (Option Gate) := Id.run do
   let mut bins : HashMap (Int × Int) Nat := {}
   let mut groups : HashMap (List Nat) (List Nat) := {}
   let mut triples : HashMap Nat (List Nat) := {}
-  let mut defs : Array (Option Gate) := mkArray (n+1) none
+  let mut defs : Array (Option Gate) := Array.replicate (n+1) none
   for id in [:cs.size] do
     let c := cs[id]!
     if let [a,b] := c then bins := bins.insert (pair a b) id
     if c.length == 3 then
       for x in c do
-        triples := triples.insert x.natAbs (id :: triples.findD x.natAbs [])
+        triples := triples.insert x.natAbs (id :: triples.getD x.natAbs [])
     if c.length ≥ 2 && c.length ≤ 9 then
       let key := ((c.toArray.map Int.natAbs).qsort (· > ·)).toList
-      groups := groups.insert key (id :: groups.findD key [])
+      groups := groups.insert key (id :: groups.getD key [])
   for id in [:cs.size] do
     let c := cs[id]!
     if c.length < 3 || c.length > 128 then continue
@@ -125,15 +125,15 @@ every removed clause follows from at least one scheduled equality. -/
 def compile (n : Nat) (rows : Rows) : Option Plan := do
   let cs := rows.toArray
   let defs := detect n cs
-  let mut need := mkArray (n+1) 0
-  let mut uses := mkArray (n+1) []
+  let mut need := Array.replicate (n+1) 0
+  let mut uses := Array.replicate (n+1) []
   let mut queue := #[]
   for v in [1:n+1] do
     if let some g := defs[v]! then
       need := need.set! v g.deps.length
       for u in g.deps do uses := uses.modify u (v :: ·)
     else queue := queue.push v
-  let mut used := mkArray cs.size false
+  let mut used := Array.replicate cs.size false
   let mut steps := #[]
   let mut leaves := #[]
   for j in [:n] do
@@ -167,8 +167,8 @@ for the same visible roots. Unequally weighted visible outputs must also
 be evaluated, even when no clause tests them. -/
 def support (i : Input) (p : Plan) : Counts × Array Nat × Array Bool × List Gate × Nat := Id.run do
   let cfg := (⟨i.shown,i.weights⟩ : Config)
-  let mut live := mkArray (i.vars+1) false
-  let mut hidden := mkArray (i.vars+1) false
+  let mut live := Array.replicate (i.vars+1) false
+  let mut hidden := Array.replicate (i.vars+1) false
   let mut scalar := one
   let mut observe := #[]
   for v in p.leaves do hidden := hidden.set! v (!inProj cfg.shown v)
@@ -248,7 +248,7 @@ def count (i : Input) (p : Plan) (fuel : Nat) : Option Counts := do
   let perLane := if bulk then 0 else 1+observe.size
   guard (blocks*(roots.size+work+width+1+perLane*lanes) ≤ fuel)
   let mask := 2^lanes-1
-  let mut values := mkArray (i.vars+1) 0
+  let mut values := Array.replicate (i.vars+1) 0
   let mut masks := #[]
   for k in [:width] do
     let col := column mask k

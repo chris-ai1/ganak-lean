@@ -37,7 +37,7 @@ def routes : List Route := [
   ⟨"cofactors","cofactortrace",Cofactors.count⟩,
   ⟨"common","commontrace",Common.count⟩]
 
-def modes := String.intercalate "|" (routes.bind fun r => [r.name,r.trace])
+def modes := String.intercalate "|" (routes.flatMap fun r => [r.name,r.trace])
 
 def solvers : List (String × (Input → Nat → Option Answer)) :=
   routes.map fun r => (r.name, fun i k => (r.count i k).map Prod.fst)

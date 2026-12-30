@@ -53,19 +53,19 @@ def follows (c : Clause) (hints : List Clause) : Bool := (rup (assume (Marks.emp
 /-! ### `1 ∨ 2` as a circuit: node 0 is `1 (free 2) ; -1 2` -/
 def F : Cnf := [[p 1, p 2]]
 def nodes : Array Node := #[[[.lit (p 1), .free 2], [.lit (n 1), .lit (p 2)]]]
-#guard checkReverse 2 all F nodes.data 0 = some 3
-#guard checkReverse 3 all F nodes.data 0 = none -- variable 3 is missing
-#guard checkReverse 2 all F nodes.data 1 = none
-#guard checkReverse 2 all [[p 1]] nodes.data 0 = none -- has a model that the CNF lacks
-#guard checkReverse 2 all [[p 1, p 2], [p 1, n 1]] nodes.data 0 = some 3 -- tautology
+#guard checkReverse 2 all F nodes.toList 0 = some 3
+#guard checkReverse 3 all F nodes.toList 0 = none -- variable 3 is missing
+#guard checkReverse 2 all F nodes.toList 1 = none
+#guard checkReverse 2 all [[p 1]] nodes.toList 0 = none -- has a model that the CNF lacks
+#guard checkReverse 2 all [[p 1, p 2], [p 1, n 1]] nodes.toList 0 = some 3 -- tautology
 
 /-! ### descend, by itself -/
 def pass (F : Cnf) (nodes : Array Node) (root vars : Nat) : Bool :=
-  match checkNodes all nodes.data #[] with
+  match checkNodes all nodes.toList #[] with
   | none => false
   | some infos =>
-    let w : Work := ⟨.empty F.length, .empty (2 * vars + 2), .empty nodes.size, mkArray (vars + 1) 0⟩
-    descend ⟨F⟩ infos nodes nodes.size ((mkArray nodes.size []).setD root (List.range F.length)) w
+    let w : Work := ⟨.empty F.length, .empty (2 * vars + 2), .empty nodes.size, Array.replicate (vars + 1) 0⟩
+    descend ⟨F⟩ infos nodes nodes.size ((Array.replicate nodes.size []).setIfInBounds root (List.range F.length)) w
 /-- Two components, each `a ∨ b`, under an AND. -/
 def two : Array Node :=
   #[[[.lit (p 1), .free 2], [.lit (n 1), .lit (p 2)]],
@@ -73,11 +73,11 @@ def two : Array Node :=
     [[.node 0, .node 1]]]
 #guard pass [[p 1, p 2], [p 3, p 4]] two 2 4
 #guard !pass [[p 1, p 2], [n 3, p 4]] two 2 4
-#guard checkReverse 4 all [[p 1, p 2], [p 3, p 4]] two.data 2 = some 9
+#guard checkReverse 4 all [[p 1, p 2], [p 3, p 4]] two.toList 2 = some 9
 -- only one child implies it, and the pass takes the one that is not `largest`. Else the fallback finds it
 #guard pass [[p 1, p 3, p 4]] two 2 4
 #guard !pass [[p 1, p 2, p 3]] two 2 4
-#guard checkReverse 4 all [[p 1, p 2, p 3]] two.data 2 = some 9
+#guard checkReverse 4 all [[p 1, p 2, p 3]] two.toList 2 = some 9
 
 /-! ### the whole check. Clause 1 is the input, node 0 is variable 3. -/
 def proof : List Step :=
@@ -92,7 +92,7 @@ def proof : List Step :=
 #guard check 1 all F nodes 0 proof = none
 /-- `1 2` alone has too few models of `1 ∨ 2`. -/
 def small : Array Node := #[[[.lit (p 1), .lit (p 2)]]]
-#guard checkReverse 2 all F small.data 0 = some 1
+#guard checkReverse 2 all F small.toList 0 = some 1
 #guard check 2 all F small 0 [.define 2 0 0, .notRoot 3, .add 4 [] [2, 3]] = none
 #guard checkUnsat 1 [[p 1], [n 1]] [.add 3 [] [1, 2]]
 #guard !checkUnsat 1 [[p 1], [n 1]] []
@@ -112,9 +112,9 @@ def only (vs : List Nat) (v : Nat) : Bool := vs.contains v
 #guard checkArc (only []) #[] [.lit (p 1), .lit (p 1)] = none -- shares a variable
 -- the arcs differ in the projected-out variables
 def wide : Array Node := #[[[.lit (p 1), .free 3], [.lit (n 1), .lit (p 2)]]]
-#guard checkReverse 3 (only [1]) F wide.data 0 = some 2
-#guard checkReverse 3 all F wide.data 0 = none
-#guard checkReverse 2 (only [1]) F wide.data 0 = none -- there is no variable 3
+#guard checkReverse 3 (only [1]) F wide.toList 0 = some 2
+#guard checkReverse 3 all F wide.toList 0 = none
+#guard checkReverse 2 (only [1]) F wide.toList 0 = none -- there is no variable 3
 def projProof : List Step := [.define 2 0 0, .define 3 0 1, .add 4 [p 3] [2, 3], .notRoot 5, .add 6 [] [4, 5]]
 #guard check 2 (only [1]) F nodes 0 projProof = some 2
 #guard check 2 all F nodes 0 projProof = none
@@ -134,7 +134,7 @@ def packs (l : List Nat) : Bool := (pack l).each (fun a x => x :: a) [] = l && f
 
 /-! ### nothing projected out, batches -/
 #guard runs [] [[5], [3], [1], [4, 6], [2], [7]] = [[1, 3, 5], [2, 4, 6], [7]]
-#guard dropNodes all two.data = two.data && dropNodes (only [1]) nodes.data = nodes.data.map (dropNode (only [1]))
+#guard dropNodes all two.toList = two.toList && dropNodes (only [1]) nodes.toList = nodes.toList.map (dropNode (only [1]))
 #guard batches (fun b => b.length ≤ 2 && !b.contains 9) 2 5 [1, 2, 3, 4, 5]
 #guard !batches (fun b => !b.contains 9) 2 5 [1, 2, 3, 4, 9]
 #guard !batches (fun b => !b.contains 9) 2 1 [1, 2, 3, 4, 9] -- the rest at once
@@ -170,7 +170,7 @@ def weighed (s : String) (nodes : Array Node) (root : Nat) : Option ((Gauss × G
   | .error _ => none
   | .ok i => i.weights.map fun w =>
     let P := inProj i.shown
-    ((projWeight i.vars P w.weights i.cnf, weigh (Arjun.inside P w.weights) P nodes.data root), w.total i.vars P)
+    ((projWeight i.vars P w.weights i.cnf, weigh (Arjun.inside P w.weights) P nodes.toList root), w.total i.vars P)
 #guard weighed "c p weight 1 0.3 0\nc p weight 2 2 0\nc p weight -2 1/2 0\np cnf 2 1\n1 2 0\n" nodes 0 = some ((⟨43, 0⟩, ⟨43, 0⟩), 20)
 #guard weighed "c t wmc\np cnf 2 1\n1 2 0\n" nodes 0 = some ((⟨3, 0⟩, ⟨3, 0⟩), 1)
 #guard weighed "c p show 1 0\nc p weight 1 0.3 0\nc p weight 2 5 0\np cnf 2 1\n1 2 0\n" nodes 0 = some ((⟨10, 0⟩, ⟨10, 0⟩), 10)
@@ -188,9 +188,9 @@ def weighed (s : String) (nodes : Array Node) (root : Nat) : Option ((Gauss × G
 def circuitFile (nodes : List UInt8) : Parse (Array Node × Nat × Nat) :=
   let block := fun (kind count : UInt8) (data : List UInt8) =>
     [kind, 0, 0, 0, count, 0, 0, 0, data.length.toUInt8, 0, 0, 0] ++ List.replicate 8 0 ++ data ++ List.replicate 4 0
-  parseCircuit ⟨circuitMagic.data ++ ([2, 0, 0, 0, 0, 0, 0, 0] ++ block 1 2 nodes ++ block 2 0 [2, 0, 0, 3]).toArray⟩
+  parseCircuit ⟨(circuitMagic.toList ++ ([2, 0, 0, 0, 0, 0, 0, 0] ++ block 1 2 nodes ++ block 2 0 [2, 0, 0, 3])).toArray⟩
 def circuitIs (nodes : List Node) (root : Nat) : Parse (Array Node × Nat × Nat) → Bool
-  | .ok (ns, r, _) => r = root ∧ ns.data = nodes
+  | .ok (ns, r, _) => r = root ∧ ns.toList = nodes
   | .error _ => false
 -- 2 or 1 -> T ; -1 2 -> T, 3 and 2 units -4 free 3
 #guard circuitIs [[[.lit (p 1)], [.lit (n 1), .lit (p 2)]], [[.node 0, .lit (n 4), .free 3]]] 3
@@ -207,7 +207,7 @@ def steps (b : ByteArray) : Parse (List Step) := do
   let (ss, a) ← p.read b p.start
   if a.i < b.size then .error tooEarly
   return ss.toList
-def bin (bs : List UInt8) : Parse (List Step) := steps ⟨magic.data ++ bs.toArray⟩
+def bin (bs : List UInt8) : Parse (List Step) := steps ⟨(magic.toList ++ bs).toArray⟩
 def binProof : List UInt8 := [2, 2, 17, 0, 8, 4, 6, 2, 3, 5, 2, 3, 2, 3, 5, 0, 2, 4, 2]
 def binProofIsRight : Parse (List Step) → Bool
   | .ok [.define 3 0 0, .add 4 c [1, 2], .notRoot 5, .delete [1, 2], .add 6 [] [4, 5]] => c = [p 1, n 2]
@@ -224,8 +224,8 @@ def freed : Parse (List Step) → Bool
 def freedLate : Parse (List Step) → Bool
   | .ok [.add 101 _ [1], .add 102 _ [101], .delete [102, 101]] => true
   | _ => false
-#guard freedLate (withDeletes ⟨magic.data ++ #[2, 100, 4, 4, 1, 3, 4, 8, 1, 2]⟩)
-#guard freed (withDeletes ⟨magic.data ++ #[2, 1, 4, 4, 1, 3, 4, 8, 2, 2, 3]⟩)
+#guard freedLate (withDeletes ⟨(magic.toList ++ [2, 100, 4, 4, 1, 3, 4, 8, 1, 2]).toArray⟩)
+#guard freed (withDeletes ⟨(magic.toList ++ [2, 1, 4, 4, 1, 3, 4, 8, 2, 2, 3]).toArray⟩)
 def shorter : Parse (List Step) → Bool
   | .ok steps => steps.length < 5
   | .error _ => true
@@ -325,30 +325,30 @@ def extended (q : String) : String := s!"arjun 1\no 3 1 2 3\ni 3 1 2 3\n{q}\n7 -
 
 end Certify.Test
 
-/-- info: 'Certify.checkCount_sound' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.checkCount_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.checkCount_sound
-/-- info: 'Certify.checkProjCount_sound' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.checkProjCount_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.checkProjCount_sound
-/-- info: 'Certify.check_sound' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.check_sound
-/-- info: 'Certify.Arjun.preprocessed' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.Arjun.preprocessed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.Arjun.preprocessed
-/-- info: 'Certify.Arjun.Preprocessed.projCount_eq' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.Arjun.Preprocessed.projCount_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.Arjun.Preprocessed.projCount_eq
-/-- info: 'Certify.Arjun.compiled' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.Arjun.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.Arjun.compiled
-/-- info: 'Certify.Arjun.compiledIO' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.Arjun.compiledIO' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.Arjun.compiledIO
-/-- info: 'Certify.Arjun.Certified.count' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.Arjun.Certified.count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.Arjun.Certified.count
-/-- info: 'Certify.Arjun.certifiedIO' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.Arjun.certifiedIO' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.Arjun.certifiedIO
 -- a partial function hides what is below it
-/-- info: 'Certify.Arjun.change_ok' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.Arjun.change_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.Arjun.change_ok
-/-- info: 'Certify.Arjun.free_ok' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.Arjun.free_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.Arjun.free_ok
-/-- info: 'Certify.Arjun.Det.projCount_eq' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.Arjun.Det.projCount_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.Arjun.Det.projCount_eq
-/-- info: 'Certify.Arjun.preIO' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Certify.Arjun.preIO' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Certify.Arjun.preIO

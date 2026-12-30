@@ -49,7 +49,7 @@ def spec : List Op → Assign → Nat
 
 /-! ### Many cases at a time -/
 
-def put {α} (a : Array α) (i : Nat) (x : α) : Array α := if h : i < a.size then a.set ⟨i, h⟩ x else a
+def put {α} (a : Array α) (i : Nat) (x : α) : Array α := if h : i < a.size then a.set i x h else a
 
 def form (A : Array Nat) (ones : Nat) : Form → Nat
   | ⟨[v], false⟩ => A.getD v 0
@@ -110,7 +110,7 @@ def cases : List Nat → List (Nat × Nat)
 
 def countAll (size : Nat) (inner : List Nat) (ops : List Op) : Nat :=
   let ones := 2 ^ 2 ^ inner.length - 1
-  let A := (cases inner).foldl (fun A p => put A p.1 p.2) (mkArray size 0)
+  let A := (cases inner).foldl (fun A p => put A p.1 p.2) (Array.replicate size 0)
   total inner.length (runOps ones ops A ones []).1
 
 /-! ### The proof object -/
@@ -141,7 +141,7 @@ def wide (g : Gate) : List Con → Bool
   | [] => false
   | h :: H =>
     let p : Form := ⟨[g.out], g.flip⟩
-    let c := g.cubes.join
+    let c := g.cubes.flatten
     g.cubes == c.map (fun f => [f]) && sameSet h (p.not :: c) && pairs p H c
 
 /-- An AND as an OR. -/
@@ -217,11 +217,11 @@ def runWith (counter : Nat → List Nat → List Op → Option Nat) (b : Bulk) (
   match compile (ofList R) b.steps with
   | none => none
   | some ops =>
-    let ops := ops ++ rest (markAll b.steps (mkArray R.length false)) R 0 []
+    let ops := ops ++ rest (markAll b.steps (Array.replicate R.length false)) R 0 []
     let all := b.inner.map .input ++ ops
-    let outs := all.bind Op.outs
-    let isVar := mark V (mkArray size false)
-    if ordered all (mkArray size false) = true ∧ outs.length = V.length ∧ outs.all (isVar.getD · false) then
+    let outs := all.flatMap Op.outs
+    let isVar := mark V (Array.replicate size false)
+    if ordered all (Array.replicate size false) = true ∧ outs.length = V.length ∧ outs.all (isVar.getD · false) then
       counter size b.inner ops
     else none
 
@@ -263,10 +263,10 @@ theorem two_pow_succ (w : Nat) : 2 ^ (w + 1) = 2 ^ w + 2 ^ w := by rw [Nat.pow_s
 theorem ones_bit : ∀ n i : Nat, (2 ^ n - 1).testBit i = decide (i < n)
   | 0, i => by rw [decide_eq_false (Nat.not_lt_zero i)]; exact Nat.zero_testBit i
   | n + 1, 0 => by
-    have := Nat.pos_pow_of_pos n (show 0 < 2 by decide)
+    have := Nat.pow_pos (n := n) (show 0 < 2 by decide)
     rw [Nat.testBit_zero, two_pow_succ, decide_eq_true (by omega), decide_eq_true (Nat.succ_pos n)]
   | n + 1, i + 1 => by
-    have := Nat.pos_pow_of_pos n (show 0 < 2 by decide)
+    have := Nat.pow_pos (n := n) (show 0 < 2 by decide)
     rw [Nat.testBit_succ, two_pow_succ, show (2 ^ n + 2 ^ n - 1) / 2 = 2 ^ n - 1 by omega, ones_bit n i]
     exact decide_eq_decide.mpr (Nat.succ_lt_succ_iff).symm
 
@@ -310,23 +310,23 @@ theorem total_tally (w : Nat) : ∀ (C : List Nat) (x : Nat),
 
 theorem put_size {α} (a : Array α) (i : Nat) (x : α) : (put a i x).size = a.size := by
   unfold put; split
-  · exact Array.size_set _ _ _
+  · exact Array.size_set _
   · rfl
 
 theorem getD_eq {α} (a : Array α) (i : Nat) (d : α) : a.getD i d = (a[i]?).getD d := by
   unfold Array.getD
   split
-  · rename_i h; rw [Array.getElem?_eq_getElem _ _ h]; rfl
-  · rename_i h; rw [Array.getElem?_len_le a (Nat.le_of_not_lt h)]; rfl
+  · rename_i h; rw [Array.getElem?_eq_getElem h]; rfl
+  · rename_i h; rw [Array.getElem?_eq_none (Nat.le_of_not_lt h)]; rfl
 
 theorem put_same {α} {a : Array α} {i : Nat} (h : i < a.size) (x d : α) : (put a i x).getD i d = x := by
   unfold put
-  rw [dif_pos h, getD_eq, Array.getElem?_set_eq]; rfl
+  rw [dif_pos h, getD_eq, Array.getElem?_set_self]; rfl
 
 theorem put_other {α} (a : Array α) {i j : Nat} (h : i ≠ j) (x d : α) : (put a i x).getD j d = a.getD j d := by
   unfold put
   split
-  · rename_i hi; rw [getD_eq, getD_eq, Array.getElem?_set_ne a ⟨i, hi⟩ x h]
+  · rename_i hi; rw [getD_eq, getD_eq, Array.getElem?_set_ne hi h]
   · rfl
 
 /-! ### One step for all cases -/
@@ -343,7 +343,7 @@ theorem fold_bit (h : Has N K A T) {j : Nat} (hj : j < N) : ∀ {vs : List Nat} 
   | [], x, _ => by simp [parity]
   | v :: vs, x, hv => by
     rw [List.foldl_cons, fold_bit h hj fun u m => hv u (List.mem_cons_of_mem _ m), Nat.testBit_xor,
-      h v (hv v (List.mem_cons_self _ _)) j hj]
+      h v (hv v (List.mem_cons_self)) j hj]
     show _ = xor (xor (T j v) (parity (T j) vs)) _
     cases T j v <;> cases parity (T j) vs <;> cases x.testBit j <;> rfl
 
@@ -354,7 +354,7 @@ theorem form_bit (h : Has N K A T) (h1 : ∀ j, j < N → ones.testBit j = true)
   unfold form
   split
   · rename_i v
-    rw [h v (hf v (List.mem_cons_self _ _)) j hj]
+    rw [h v (hf v (List.mem_cons_self)) j hj]
     show _ = xor (xor (T j v) false) false
     cases T j v <;> rfl
   · rename_i vs flip _
@@ -369,10 +369,10 @@ theorem andOf_bit (h : Has N K A T) (h1 : ∀ j, j < N → ones.testBit j = true
   | [], _ => h1 j hj
   | [f], hf => by
     show (form A ones f).testBit j = (f.eval (T j) && true)
-    rw [form_bit h h1 hj (hf f (List.mem_cons_self _ _)), Bool.and_true]
+    rw [form_bit h h1 hj (hf f (List.mem_cons_self)), Bool.and_true]
   | f :: g :: F, hf => by
     show (form A ones f &&& andOf A ones (g :: F)).testBit j = (f.eval (T j) && (g :: F).all (·.eval (T j)))
-    rw [Nat.testBit_and, form_bit h h1 hj (hf f (List.mem_cons_self _ _)),
+    rw [Nat.testBit_and, form_bit h h1 hj (hf f (List.mem_cons_self)),
       andOf_bit h h1 hj fun e m => hf e (List.mem_cons_of_mem _ m)]
 
 theorem anyOf_bit (h : Has N K A T) (h1 : ∀ j, j < N → ones.testBit j = true) {j : Nat} (hj : j < N) :
@@ -380,10 +380,10 @@ theorem anyOf_bit (h : Has N K A T) (h1 : ∀ j, j < N → ones.testBit j = true
   | [], _ => Nat.zero_testBit j
   | [f], hf => by
     show (form A ones f).testBit j = (f.eval (T j) || false)
-    rw [form_bit h h1 hj (hf f (List.mem_cons_self _ _)), Bool.or_false]
+    rw [form_bit h h1 hj (hf f (List.mem_cons_self)), Bool.or_false]
   | f :: g :: F, hf => by
     show (form A ones f ||| anyOf A ones (g :: F)).testBit j = (f.eval (T j) || Con.eval (g :: F) (T j))
-    rw [Nat.testBit_or, form_bit h h1 hj (hf f (List.mem_cons_self _ _)),
+    rw [Nat.testBit_or, form_bit h h1 hj (hf f (List.mem_cons_self)),
       anyOf_bit h h1 hj fun e m => hf e (List.mem_cons_of_mem _ m)]
 
 theorem orOf_bit (h : Has N K A T) (h1 : ∀ j, j < N → ones.testBit j = true) {j : Nat} (hj : j < N) :
@@ -392,11 +392,11 @@ theorem orOf_bit (h : Has N K A T) (h1 : ∀ j, j < N → ones.testBit j = true)
   | [], _ => Nat.zero_testBit j
   | [F], hf => by
     show (andOf A ones F).testBit j = (F.all (·.eval (T j)) || false)
-    rw [andOf_bit h h1 hj (hf F (List.mem_cons_self _ _)), Bool.or_false]
+    rw [andOf_bit h h1 hj (hf F (List.mem_cons_self)), Bool.or_false]
   | F :: G :: Ks, hf => by
     show (andOf A ones F ||| orOf A ones (G :: Ks)).testBit j =
       (F.all (·.eval (T j)) || (G :: Ks).any fun F => F.all (·.eval (T j)))
-    rw [Nat.testBit_or, andOf_bit h h1 hj (hf F (List.mem_cons_self _ _)),
+    rw [Nat.testBit_or, andOf_bit h h1 hj (hf F (List.mem_cons_self)),
       orOf_bit h h1 hj fun e m => hf e (List.mem_cons_of_mem _ m)]
 
 theorem gate_bit (h : Has N K A T) (h1 : ∀ j, j < N → ones.testBit j = true) {j : Nat} (hj : j < N) {g : Gate}
@@ -437,8 +437,8 @@ theorem runOps_ok {w : Nat} : ∀ {ops : List Op} {K : Nat → Bool} {A : Array 
     congr 1
     exact sumTo_congr fun j _ => by cases alive.testBit j <;> rfl
   | .input x :: ops, K, A, T, alive, C, ho, hs, h => by
-    have hx := hs _ (List.mem_cons_self _ _) x (List.mem_cons_self _ _)
-    have kx := ho.2.1 x (List.mem_cons_self _ _)
+    have hx := hs _ (List.mem_cons_self) x (List.mem_cons_self)
+    have kx := ho.2.1 x (List.mem_cons_self)
     have hs' := fun op m => hs op (List.mem_cons_of_mem _ m)
     have h1 := h.set hx (n := 2 ^ 2 ^ w - 1) (b := fun _ => true) fun j hj => by
       rw [ones_bit]; exact decide_eq_true hj
@@ -464,8 +464,8 @@ theorem runOps_ok {w : Nat} : ∀ {ops : List Op} {K : Nat → Bool} {A : Array 
       rw [k2 v (by simp [hv]), put_other, keep v hv]
       intro e; rw [← e, kx] at hv; cases hv
   | .gate g :: ops, K, A, T, alive, C, ho, hs, h => by
-    have hx := hs _ (List.mem_cons_self _ _) g.out (List.mem_cons_self _ _)
-    have kx := ho.2.1 g.out (List.mem_cons_self _ _)
+    have hx := hs _ (List.mem_cons_self) g.out (List.mem_cons_self)
+    have kx := ho.2.1 g.out (List.mem_cons_self)
     have h' := h.set hx fun j hj => gate_bit h
       (fun j hj => by rw [ones_bit]; exact decide_eq_true hj) hj ho.1
     have ⟨t, s, k⟩ := runOps_ok (alive := alive) (C := C) ho.2.2
@@ -475,7 +475,7 @@ theorem runOps_ok {w : Nat} : ∀ {ops : List Op} {K : Nat → Bool} {A : Array 
   | .test c :: ops, K, A, T, alive, C, ho, hs, h => by
     have bit : ∀ j, j < 2 ^ w → (anyOf A (2 ^ 2 ^ w - 1) c).testBit j = c.eval (T j) := fun j hj =>
       anyOf_bit h (fun j hj => by rw [ones_bit]; exact decide_eq_true hj) hj
-        fun f hf v hv => ho.1 v (Define.mem_conVars.mpr ⟨c, List.mem_cons_self _ _, f, hf, hv⟩)
+        fun f hf v hv => ho.1 v (Define.mem_conVars.mpr ⟨c, List.mem_cons_self, f, hf, hv⟩)
     have e : sumTo (fun j => if alive.testBit j then spec (.test c :: ops) (T j) else 0) (2 ^ w) =
         sumTo (fun j => if (alive &&& anyOf A (2 ^ 2 ^ w - 1) c).testBit j then spec ops (T j) else 0) (2 ^ w) :=
       sumTo_congr fun j hj => by
@@ -505,7 +505,7 @@ theorem count_pull {p f : Assign → Bool} : ∀ {D : List Nat}, (∀ τ, ∀ v 
     cases p σ <;> rfl
   | v :: D, h, σ => by
     have ih := count_pull (f := f) fun τ u m b => h τ u (List.mem_cons_of_mem _ m) b
-    simp only [count, ih, h σ v (List.mem_cons_self _ _)]
+    simp only [count, ih, h σ v (List.mem_cons_self)]
     cases p σ <;> rfl
 
 theorem Ordered.new : ∀ {ops : List Op} {K : Nat → Bool}, Ordered ops K → ∀ op ∈ ops, ∀ v ∈ op.outs, K v = false
@@ -514,18 +514,18 @@ theorem Ordered.new : ∀ {ops : List Op} {K : Nat → Bool}, Ordered ops K → 
     | inl e => subst e; exact h.2.1 v hv
     | inr m =>
       have := h.2.2.new o m v hv
-      exact ((Bool.or_eq_false_iff _ _).mp this).1
+      exact (Bool.or_eq_false_iff.mp this).1
 
 theorem Ordered.later {op : Op} {ops : List Op} {K : Nat → Bool} (h : Ordered (op :: ops) K) {v : Nat}
-    (hv : v ∈ ops.bind Op.outs) : K v = false ∧ v ∉ op.outs := by
-  obtain ⟨o, m, hv⟩ := List.mem_bind.mp hv
-  have ⟨a, b⟩ := (Bool.or_eq_false_iff _ _).mp (h.2.2.new o m v hv)
+    (hv : v ∈ ops.flatMap Op.outs) : K v = false ∧ v ∉ op.outs := by
+  obtain ⟨o, m, hv⟩ := List.mem_flatMap.mp hv
+  have ⟨a, b⟩ := Bool.or_eq_false_iff.mp (h.2.2.new o m v hv)
   exact ⟨a, fun m => by rw [contains_iff.mpr m] at b; cases b⟩
 
-theorem Ordered.fresh : ∀ {ops : List Op} {K : Nat → Bool}, Ordered ops K → Fresh (ops.bind Op.outs)
+theorem Ordered.fresh : ∀ {ops : List Op} {K : Nat → Bool}, Ordered ops K → Fresh (ops.flatMap Op.outs)
   | [], _, _ => trivial
-  | .input x :: ops, K, h => ⟨fun m => (h.later m).2 (List.mem_cons_self _ _), h.2.2.fresh⟩
-  | .gate g :: ops, K, h => ⟨fun m => (h.later m).2 (List.mem_cons_self _ _), h.2.2.fresh⟩
+  | .input x :: ops, K, h => ⟨fun m => (h.later m).2 (List.mem_cons_self), h.2.2.fresh⟩
+  | .gate g :: ops, K, h => ⟨fun m => (h.later m).2 (List.mem_cons_self), h.2.2.fresh⟩
   | .test c :: ops, K, h => h.2.2.fresh
 
 theorem Gate.eval_agree {g : Gate} {σ τ : Assign} (h : ∀ v ∈ Define.conVars g.cubes, σ v = τ v) :
@@ -539,7 +539,7 @@ theorem Gate.eval_agree {g : Gate} {σ τ : Assign} (h : ∀ v ∈ Define.conVar
       simp only [List.all_cons]
       rw [ih fun e m => h e (List.mem_cons_of_mem _ m)]
       unfold Form.eval
-      rw [parity_agree (h f (List.mem_cons_self _ _))]
+      rw [parity_agree (h f (List.mem_cons_self))]
   have all : ∀ Ks : List (List Form), (∀ F ∈ Ks, ∀ f ∈ F, ∀ v ∈ f.vars, σ v = τ v) →
       (Ks.any fun F => F.all (·.eval σ)) = Ks.any fun F => F.all (·.eval τ) := by
     intro Ks
@@ -548,20 +548,20 @@ theorem Gate.eval_agree {g : Gate} {σ τ : Assign} (h : ∀ v ∈ Define.conVar
     | cons F Ks ih =>
       intro h
       simp only [List.any_cons]
-      rw [ih fun e m => h e (List.mem_cons_of_mem _ m), key F (h F (List.mem_cons_self _ _))]
+      rw [ih fun e m => h e (List.mem_cons_of_mem _ m), key F (h F (List.mem_cons_self))]
   unfold Gate.eval
   rw [all _ fun F hF f hf v hv => h v (Define.mem_conVars.mpr ⟨F, hF, f, hf, hv⟩)]
 
 theorem spec_ok : ∀ {ops : List Op} {K : Nat → Bool}, Ordered ops K → ∀ σ,
-    count (ops.bind Op.outs) (fun τ => ops.all (·.holds τ)) σ = spec ops σ
+    count (ops.flatMap Op.outs) (fun τ => ops.all (·.holds τ)) σ = spec ops σ
   | [], _, _, _ => rfl
   | .input x :: ops, K, h, σ => by
-    show count (x :: ops.bind Op.outs) (fun τ => true && ops.all (·.holds τ)) σ = _
+    show count (x :: ops.flatMap Op.outs) (fun τ => true && ops.all (·.holds τ)) σ = _
     simp only [Bool.true_and, count, spec_ok h.2.2]; rfl
   | .test c :: ops, K, h, σ => by
-    show count (ops.bind Op.outs) (fun τ => c.eval τ && ops.all (·.holds τ)) σ = _
+    show count (ops.flatMap Op.outs) (fun τ => c.eval τ && ops.all (·.holds τ)) σ = _
     rw [count_pull (fun τ v hv b => Con.eval_agree fun f hf u hu => ?_), spec_ok h.2.2]; rfl
-    have := h.1 u (Define.mem_conVars.mpr ⟨c, List.mem_cons_self _ _, f, hf, hu⟩)
+    have := h.1 u (Define.mem_conVars.mpr ⟨c, List.mem_cons_self, f, hf, hu⟩)
     have e : u ≠ v := fun e => by rw [e, (h.later hv).1] at this; cases this
     simp [upd, e]
   | .gate g :: ops, K, h, σ => by
@@ -570,13 +570,13 @@ theorem spec_ok : ∀ {ops : List Op} {K : Nat → Bool}, Ordered ops K → ∀ 
         have : K u = true := h.1 u hu
         have e : u ≠ v := fun e => by rw [e, hv] at this; cases this
         simp [upd, e]
-    show count (g.out :: ops.bind Op.outs) (fun τ => (τ g.out == g.eval τ) && ops.all (·.holds τ)) σ = _
+    show count (g.out :: ops.flatMap Op.outs) (fun τ => (τ g.out == g.eval τ) && ops.all (·.holds τ)) σ = _
     have pull := count_pull (p := fun τ => τ g.out == g.eval τ) (f := fun τ => ops.all (·.holds τ))
-      (D := ops.bind Op.outs) fun τ v hv b => by
+      (D := ops.flatMap Op.outs) fun τ v hv b => by
         have ⟨kv, nv⟩ := h.later hv
-        have e : g.out ≠ v := fun e => nv (e ▸ List.mem_cons_self _ _)
+        have e : g.out ≠ v := fun e => nv (e ▸ List.mem_cons_self)
         simp only [agree τ v b kv, upd, if_neg e]
-    have ko := h.2.1 g.out (List.mem_cons_self _ _)
+    have ko := h.2.1 g.out (List.mem_cons_self)
     simp only [count, pull, agree _ _ _ ko, spec_ok h.2.2]
     show _ = spec ops (upd σ g.out (g.eval σ))
     simp only [upd, if_pos]
@@ -589,7 +589,7 @@ theorem mark_get {v : Nat} : ∀ {is : List Nat} {a : Array Bool}, (∀ i ∈ is
     show (mark is (put a i true)).getD v false = _
     rw [mark_get fun j m => by rw [put_size]; exact h j (List.mem_cons_of_mem _ m)]
     by_cases e : i = v
-    · subst e; rw [put_same (h i (List.mem_cons_self _ _))]; simp
+    · subst e; rw [put_same (h i (List.mem_cons_self))]; simp
     · rw [put_other _ e]; simp [Ne.symm e]
 
 theorem mark_mem {v : Nat} : ∀ {is : List Nat} {a : Array Bool}, (mark is a).getD v false = true →
@@ -600,7 +600,7 @@ theorem mark_mem {v : Nat} : ∀ {is : List Nat} {a : Array Bool}, (mark is a).g
     | inr h => exact .inr (List.mem_cons_of_mem _ h)
     | inl h =>
       by_cases e : i = v
-      · exact .inr (e ▸ List.mem_cons_self _ _)
+      · exact .inr (e ▸ List.mem_cons_self)
       · rw [put_other _ e] at h; exact .inl h
 
 theorem mark_size : ∀ (is : List Nat) (a : Array Bool), (mark is a).size = a.size
@@ -609,7 +609,7 @@ theorem mark_size : ∀ (is : List Nat) (a : Array Bool), (mark is a).size = a.s
 
 theorem ordered_ok : ∀ {ops : List Op} {a : Array Bool}, ordered ops a = true →
     Ordered ops (a.getD · false) ∧ ∀ op ∈ ops, ∀ v ∈ op.outs, v < a.size
-  | [], _, _ => ⟨trivial, fun _ m => absurd m (List.not_mem_nil _)⟩
+  | [], _, _ => ⟨trivial, fun _ m => absurd m (List.not_mem_nil)⟩
   | op :: ops, a, h => by
     unfold ordered at h
     simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
@@ -646,7 +646,7 @@ theorem sum_cases (ops : List Op) : ∀ (vs : List Nat) (σ : Assign),
 theorem caseOf_other {v : Nat} : ∀ {vs : List Nat} {j : Nat} {σ : Assign}, v ∉ vs → caseOf vs j σ v = σ v
   | [], _, _, _ => rfl
   | w :: vs, j, σ, h => by
-    have hw : v ≠ w := fun e => h (e ▸ List.mem_cons_self _ _)
+    have hw : v ≠ w := fun e => h (e ▸ List.mem_cons_self)
     have hv := fun m => h (List.mem_cons_of_mem _ m)
     unfold caseOf
     split <;> rw [caseOf_other hv] <;> simp [upd, hw]
@@ -660,12 +660,12 @@ theorem cases_fst : ∀ vs : List Nat, (cases vs).map (·.1) = vs
 
 theorem lt_double {x N : Nat} (h : x < 2 ^ N) : x <<< N < 2 ^ (N + N) := by
   rw [Nat.shiftLeft_eq, Nat.pow_add]
-  exact Nat.mul_lt_mul_of_pos_right h (Nat.pos_pow_of_pos _ (by decide))
+  exact Nat.mul_lt_mul_of_pos_right h (Nat.pow_pos (by decide))
 
 theorem cases_ok : ∀ {vs : List Nat}, Fresh vs → ∀ q ∈ cases vs, q.2 < 2 ^ 2 ^ vs.length ∧
     ∀ σ j, j < 2 ^ vs.length → q.2.testBit j = caseOf vs j σ q.1
   | v :: vs, hf, q, hq => by
-    have le : 2 ^ 2 ^ vs.length - 1 < 2 ^ 2 ^ vs.length := Nat.sub_lt (Nat.pos_pow_of_pos _ (by decide)) (by decide)
+    have le : 2 ^ 2 ^ vs.length - 1 < 2 ^ 2 ^ vs.length := Nat.sub_lt (Nat.pow_pos (by decide)) (by decide)
     unfold cases at hq
     simp only [List.length_cons, two_pow_succ]
     cases List.mem_cons.mp hq with
@@ -705,14 +705,14 @@ theorem putAll_other {v : Nat} : ∀ {L : List (Nat × Nat)} {A : Array Nat}, v 
   | [], _, _ => rfl
   | p :: L, A, h => by
     rw [List.foldl_cons, putAll_other fun m => h (List.mem_cons_of_mem _ m), put_other]
-    intro e; exact h (e ▸ List.mem_cons_self _ _)
+    intro e; exact h (e ▸ List.mem_cons_self)
 
 theorem putAll_get : ∀ {L : List (Nat × Nat)} {A : Array Nat}, Fresh (L.map (·.1)) → (∀ p ∈ L, p.1 < A.size) →
     ∀ p ∈ L, (L.foldl (fun A p => put A p.1 p.2) A).getD p.1 0 = p.2
   | q :: L, A, hf, hs, p, hp => by
     rw [List.foldl_cons]
     cases List.mem_cons.mp hp with
-    | inl e => subst e; rw [putAll_other hf.1, put_same (hs p (List.mem_cons_self _ _))]
+    | inl e => subst e; rw [putAll_other hf.1, put_same (hs p (List.mem_cons_self))]
     | inr m => exact putAll_get hf.2 (fun r hr => by rw [put_size]; exact hs r (List.mem_cons_of_mem _ hr)) p m
 
 theorem Ordered.inputs {ops : List Op} : ∀ {vs : List Nat} {K : Nat → Bool}, Ordered (vs.map .input ++ ops) K →
@@ -721,38 +721,38 @@ theorem Ordered.inputs {ops : List Op} : ∀ {vs : List Nat} {K : Nat → Bool},
   | v :: vs, K, h => by
     have ⟨f, o⟩ := Ordered.inputs (vs := vs) h.2.2
     refine ⟨⟨fun m => ?_, f⟩, ?_⟩
-    · exact (h.later (List.mem_bind.mpr ⟨.input v, List.mem_append_left _ (List.mem_map_of_mem _ m),
-        List.mem_cons_self _ _⟩)).2 (List.mem_cons_self _ _)
+    · exact (h.later (List.mem_flatMap.mpr ⟨.input v, List.mem_append_left _ (List.mem_map_of_mem m),
+        List.mem_cons_self⟩)).2 (List.mem_cons_self)
     · have e : (fun u => K u || (v :: vs).contains u) = fun u => (K u || (Op.input v).outs.contains u) || vs.contains u :=
         funext fun u => by simp [Op.outs, List.contains_cons, Bool.or_assoc]
       rw [e]; exact o
 
 theorem countAll_ok {size : Nat} {inner : List Nat} {ops : List Op}
-    (h : ordered (inner.map .input ++ ops) (mkArray size false) = true) (σ : Assign) :
+    (h : ordered (inner.map .input ++ ops) (Array.replicate size false) = true) (σ : Assign) :
     countAll size inner ops =
-      count ((inner.map Op.input ++ ops).bind Op.outs) (fun τ => (inner.map Op.input ++ ops).all (·.holds τ)) σ := by
+      count ((inner.map Op.input ++ ops).flatMap Op.outs) (fun τ => (inner.map Op.input ++ ops).all (·.holds τ)) σ := by
   have ⟨ho, hs⟩ := ordered_ok h
-  rw [Array.size_mkArray] at hs
+  rw [Array.size_replicate] at hs
   rw [spec_ok ho, ← sum_cases]
   have ⟨hf, ho⟩ := ho.inputs
-  have none : ∀ v, (mkArray size false).getD v false = false := fun v => by
+  have none : ∀ v, (Array.replicate size false).getD v false = false := fun v => by
     unfold Array.getD
     split
-    · exact Array.getElem_mkArray _ _ _
+    · exact Array.getElem_replicate _
     · rfl
   simp only [none, Bool.false_or] at ho
   have small : ∀ v ∈ inner, v < size := fun v m =>
-    hs (.input v) (List.mem_append_left _ (List.mem_map_of_mem _ m)) v (List.mem_cons_self _ _)
-  have has : Has (2 ^ inner.length) (inner.contains ·) ((cases inner).foldl (fun A p => put A p.1 p.2) (mkArray size 0))
+    hs (.input v) (List.mem_append_left _ (List.mem_map_of_mem m)) v (List.mem_cons_self)
+  have has : Has (2 ^ inner.length) (inner.contains ·) ((cases inner).foldl (fun A p => put A p.1 p.2) (Array.replicate size 0))
       (fun j => caseOf inner j σ) := fun v hv j hj => by
     have hv : v ∈ (cases inner).map (·.1) := by rw [cases_fst]; exact contains_iff.mp hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hv
     rw [putAll_get (by rw [cases_fst]; exact hf) (fun q hq => by
-      rw [Array.size_mkArray]
-      exact small _ (cases_fst inner ▸ List.mem_map_of_mem _ hq)) p hp]
+      rw [Array.size_replicate]
+      exact small _ (cases_fst inner ▸ List.mem_map_of_mem hq)) p hp]
     exact (cases_ok hf p hp).2 σ j hj
   have r := (runOps_ok (alive := 2 ^ 2 ^ inner.length - 1) (C := []) ho (fun op m v hv => by
-    rw [putAll_size, Array.size_mkArray]; exact hs op (List.mem_append_right _ m) v hv) has).1
+    rw [putAll_size, Array.size_replicate]; exact hs op (List.mem_append_right _ m) v hv) has).1
   unfold countAll
   simp only
   rw [r]
@@ -792,7 +792,7 @@ theorem wide_ok {g : Gate} {H : List Con} (h : wide g H = true) (σ : Assign) :
     unfold wide at h
     simp only [Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨⟨hc, hd⟩, hp⟩ := h
-    generalize g.cubes.join = c at hc hd hp
+    generalize g.cubes.flatten = c at hc hd hp
     have eg : g.eval σ = xor (c.any (·.eval σ)) g.flip := by
       unfold Gate.eval; rw [hc]
       congr 1
@@ -850,13 +850,13 @@ theorem equivalent_ok {g : Gate} {H : List Con} (h : equivalent g H = true) (σ 
       rw [evalAll_agree (τ := σ) fun c hc f hf v hv => same v (List.mem_append_left _ (List.mem_cons_of_mem _
           (Define.mem_conVars.mpr ⟨c, hc, f, hf, hv⟩))),
         Gate.eval_agree (τ := σ) fun v hv => same v (List.mem_append_right _ hv),
-        same _ (List.mem_append_left _ (List.mem_cons_self _ _))] at t
+        same _ (List.mem_append_left _ (List.mem_cons_self))] at t
       exact eq_of_beq t
     · cases h
 
 theorem fetch_ok {R : Array Con} : ∀ {is : List Nat} {H : List Con}, fetch R is = some H →
-    (∀ c ∈ H, c ∈ R.data) ∧ ∀ i ∈ is, ∀ c, R[i]? = some c → c ∈ H
-  | [], H, h => by cases h; exact ⟨fun _ m => absurd m (List.not_mem_nil _), fun _ m => absurd m (List.not_mem_nil _)⟩
+    (∀ c ∈ H, c ∈ R.toList) ∧ ∀ i ∈ is, ∀ c, R[i]? = some c → c ∈ H
+  | [], H, h => by cases h; exact ⟨fun _ m => absurd m (List.not_mem_nil), fun _ m => absurd m (List.not_mem_nil)⟩
   | i :: is, H, h => by
     unfold fetch at h
     split at h
@@ -870,30 +870,30 @@ theorem fetch_ok {R : Array Con} : ∀ {is : List Nat} {H : List Con}, fetch R i
         | inr m => exact a c m
       · intro j m c hc
         cases List.mem_cons.mp m with
-        | inl e => subst e; rw [hd] at hc; cases hc; exact List.mem_cons_self _ _
+        | inl e => subst e; rw [hd] at hc; cases hc; exact List.mem_cons_self
         | inr m => exact List.mem_cons_of_mem _ (b j m c hc)
     · cases h
 
 theorem compile_ok {R : Array Con} (σ : Assign) : ∀ {ss : List Step} {ops : List Op}, compile R ss = some ops →
-    (evalAll R.data σ = true → ∀ op ∈ ops, op.holds σ = true) ∧
+    (evalAll R.toList σ = true → ∀ op ∈ ops, op.holds σ = true) ∧
     ((∀ op ∈ ops, op.holds σ = true) → ∀ s ∈ ss, ∀ i ∈ s.used, ∀ c, R[i]? = some c → c.eval σ = true)
   | [], ops, h => by
-    cases h; exact ⟨fun _ _ m => absurd m (List.not_mem_nil _), fun _ _ m => absurd m (List.not_mem_nil _)⟩
+    cases h; exact ⟨fun _ _ m => absurd m (List.not_mem_nil), fun _ _ m => absurd m (List.not_mem_nil)⟩
   | s :: ss, ops, h => by
     unfold compile at h
     split at h
     · cases h
     · rename_i ops' h'
       have ⟨a, b⟩ := compile_ok σ h'
-      have glue : ∀ op : Op, (evalAll R.data σ = true → op.holds σ = true) →
+      have glue : ∀ op : Op, (evalAll R.toList σ = true → op.holds σ = true) →
           (op.holds σ = true → ∀ i ∈ s.used, ∀ c, R[i]? = some c → c.eval σ = true) →
-          (evalAll R.data σ = true → ∀ q ∈ op :: ops', q.holds σ = true) ∧
+          (evalAll R.toList σ = true → ∀ q ∈ op :: ops', q.holds σ = true) ∧
           ((∀ q ∈ op :: ops', q.holds σ = true) → ∀ t ∈ s :: ss, ∀ i ∈ t.used, ∀ c, R[i]? = some c → c.eval σ = true) :=
         fun op x y => ⟨fun e q m => (List.mem_cons.mp m).elim (fun e' => e' ▸ x e) (a e q),
-          fun e t m => (List.mem_cons.mp m).elim (fun e' => e' ▸ y (e op (List.mem_cons_self _ _)))
+          fun e t m => (List.mem_cons.mp m).elim (fun e' => e' ▸ y (e op (List.mem_cons_self)))
             (b (fun q m => e q (List.mem_cons_of_mem _ m)) t)⟩
       split at h
-      · cases h; exact glue _ (fun _ => rfl) fun _ i m => absurd m (List.not_mem_nil _)
+      · cases h; exact glue _ (fun _ => rfl) fun _ i m => absurd m (List.not_mem_nil)
       · rename_i g help
         split at h
         · rename_i H hH
@@ -924,7 +924,7 @@ theorem markAll_mem {i : Nat} : ∀ {ss : List Step} {a : Array Bool}, (markAll 
   | s :: ss, a, h => by
     cases markAll_mem (ss := ss) h with
     | inr h => obtain ⟨t, m, h⟩ := h; exact .inr ⟨t, List.mem_cons_of_mem _ m, h⟩
-    | inl h => exact (mark_mem h).imp_right fun m => ⟨s, List.mem_cons_self _ _, m⟩
+    | inl h => exact (mark_mem h).imp_right fun m => ⟨s, List.mem_cons_self, m⟩
 
 theorem rest_ok {a : Array Bool} : ∀ {R : List Con} {i : Nat} {acc : List Op},
     (∀ op ∈ rest a R i acc, op ∈ acc ∨ ∃ c ∈ R, op = .test c) ∧
@@ -940,7 +940,7 @@ theorem rest_ok {a : Array Bool} : ∀ {R : List Con} {i : Nat} {acc : List Op},
         split at h
         · exact .inl h
         · cases List.mem_cons.mp h with
-          | inl e => exact .inr ⟨d, List.mem_cons_self _ _, e⟩
+          | inl e => exact .inr ⟨d, List.mem_cons_self, e⟩
           | inr h => exact .inl h
     · split
       · exact m
@@ -951,13 +951,13 @@ theorem rest_ok {a : Array Bool} : ∀ {R : List Con} {i : Nat} {acc : List Op},
         subst e
         by_cases ha : a.getD i false = true
         · exact .inl ha
-        · exact .inr (y _ (by rw [if_neg ha]; exact List.mem_cons_self _ _))
+        · exact .inr (y _ (by rw [if_neg ha]; exact List.mem_cons_self))
       | succ j =>
         have := z j c (by simpa using h)
         rwa [Nat.add_right_comm, Nat.add_assoc] at this
 
 theorem ofList_get (R : List Con) (i : Nat) : (ofList R)[i]? = R[i]? := by
-  rw [ofList_eq, Array.getElem?_eq_data_get?, List.get?_eq_getElem?]
+  rw [ofList_eq, ← Array.getElem?_toList]
 
 theorem mem_index {c : Con} : ∀ {R : List Con}, c ∈ R → ∃ i : Nat, R[i]? = some c
   | d :: R, h => by
@@ -965,17 +965,17 @@ theorem mem_index {c : Con} : ∀ {R : List Con}, c ∈ R → ∃ i : Nat, R[i]?
     | inl e => subst e; exact ⟨0, by simp⟩
     | inr h => obtain ⟨i, h⟩ := mem_index h; exact ⟨i + 1, by simpa using h⟩
 
-theorem none_marked (n v : Nat) : (mkArray n false).getD v false = false := by
+theorem none_marked (n v : Nat) : (Array.replicate n false).getD v false = false := by
   unfold Array.getD
   split
-  · exact Array.getElem_mkArray _ _ _
+  · exact Array.getElem_replicate _
   · rfl
 
 theorem steps_ok {R : List Con} {inner : List Nat} {ss : List Step} {ops : List Op} (h : compile (ofList R) ss = some ops)
     (σ : Assign) : evalAll R σ = (inner.map Op.input ++
-      (ops ++ rest (markAll ss (mkArray R.length false)) R 0 [])).all (·.holds σ) := by
+      (ops ++ rest (markAll ss (Array.replicate R.length false)) R 0 [])).all (·.holds σ) := by
   have ⟨a, b⟩ := compile_ok σ h
-  have ⟨x, _, z⟩ := rest_ok (a := markAll ss (mkArray R.length false)) (R := R) (i := 0) (acc := [])
+  have ⟨x, _, z⟩ := rest_ok (a := markAll ss (Array.replicate R.length false)) (R := R) (i := 0) (acc := [])
   rw [ofList_eq] at a
   apply Bool.eq_iff_iff.mpr
   rw [List.all_eq_true]
@@ -1005,8 +1005,8 @@ theorem steps_ok {R : List Con} {inner : List Nat} {ss : List Step} {ops : List 
           (by rw [ofList_get]; exact hi)
 
 theorem runWith_ok {counter : Nat → List Nat → List Op → Option Nat} (hc : ∀ {size inner ops c},
-    ordered (inner.map .input ++ ops) (mkArray size false) = true → counter size inner ops = some c → ∀ σ,
-      c = count ((inner.map Op.input ++ ops).bind Op.outs) (fun τ => (inner.map Op.input ++ ops).all (·.holds τ)) σ)
+    ordered (inner.map .input ++ ops) (Array.replicate size false) = true → counter size inner ops = some c → ∀ σ,
+      c = count ((inner.map Op.input ++ ops).flatMap Op.outs) (fun τ => (inner.map Op.input ++ ops).all (·.holds τ)) σ)
     (b : Bulk) : Sound (b.runWith counter) := by
   intro V R k h hf _ σ
   unfold runWith at h
@@ -1036,7 +1036,7 @@ private def N (v : Nat) : Form := ⟨[v], true⟩
 private def xorOf (a b c : Nat) : List Con := [[N a, N b, N c], [N a, L b, L c], [L a, N b, L c], [L a, L b, N c]]
 private def andGate (o a b : Nat) : List Con := [[L o, N a, N b], [N o, L a], [N o, L b]]
 private def major (o a b c : Nat) : List Con :=
-  [(a, b), (a, c), (b, c)].bind fun p => [[N p.1, N p.2, L o], [L p.1, L p.2, N o]]
+  [(a, b), (a, c), (b, c)].flatMap fun p => [[N p.1, N p.2, L o], [L p.1, L p.2, N o]]
 private def both (o a b : Nat) : Gate := ⟨o, true, [[N a], [N b]]⟩
 
 -- 3 = 1 xor 2, 4 = 1 and 2, 3 or 4

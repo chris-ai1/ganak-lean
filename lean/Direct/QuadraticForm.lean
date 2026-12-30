@@ -36,7 +36,7 @@ Slot i>0 holds the neighbours j<i of variable i in the quadratic graph. -/
 abbrev Form := Array Nat
 
 def form (n : Nat) (p : Poly) : Form := Id.run do
-  let mut rows := mkArray (n+1) 0
+  let mut rows := Array.replicate (n+1) 0
   for m in p do
     if m == 0 then rows := rows.modify 0 (· ^^^ 1)
     else if linear m then rows := rows.modify 0 (· ^^^ (m <<< 1))

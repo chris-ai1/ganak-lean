@@ -35,7 +35,7 @@ def representatives (q k : Nat) (active : Rules) (last : Vec) : Vec := Id.run do
     let mut key := 0
     for i in [:nr] do
       if last[i]! > k && active[i]!.slots.testBit j then key := key ||| 2^i
-    let dst := classes.findD key j
+    let dst := classes.getD key j
     classes := classes.insert key dst
     rep := rep.push dst
   return rep
@@ -68,7 +68,7 @@ def permutations (q : Nat) (rules : Rules) : M Nat := do
   pay (1+rules.size*q)
   let mut factor := 1
   let mut active := #[]
-  let mut uses := mkArray q 0
+  let mut uses := Array.replicate q 0
   for r in rules do
     if r.eligible == 0 || r.slots == 0 then return 0
     if r.eligible == full q || r.slots == full q then
@@ -81,11 +81,11 @@ def permutations (q : Nat) (rules : Rules) : M Nat := do
   let order := (Array.range q).qsort fun a b =>
     uses[a]! > uses[b]! || (uses[a]! == uses[b]! && a < b)
   let nr := active.size
-  let mut last := mkArray nr 0
+  let mut last := Array.replicate nr 0
   for i in [:nr] do
     for k in [:q] do
       if active[i]!.eligible.testBit order[k]! then last := last.set! i k
-  let initial := mkArray nr 0 ++ mkArray q 1
+  let initial := Array.replicate nr 0 ++ Array.replicate q 1
   let mut states : HashMap Vec Nat := ({} : HashMap Vec Nat).insert initial 1
   for k in [:q] do
     pay ((nr+q)*q)
@@ -98,7 +98,7 @@ def permutations (q : Nat) (rules : Rules) : M Nat := do
         if count == 0 then continue
         pay (nr+q)
         let some (dst,mult) := advance q k j active order last rep state | continue
-        next := next.insert dst (next.findD dst 0 + weight*mult)
+        next := next.insert dst (next.getD dst 0 + weight*mult)
         guard (next.size ≤ 50000 && next.size*(nr+q) ≤ 4000000)
     if next.isEmpty then return 0
     modify fun w => {w with peakStates := max w.peakStates next.size}

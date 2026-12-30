@@ -17,11 +17,11 @@ abbrev Reader (α : Type) := ByteArray → Nat → Parse (α × Nat)
 def isSpace (c : UInt8) : Bool := c = 32 || (9 ≤ c && c ≤ 13)
 
 def skipSpace (b : ByteArray) (i : Nat) : Nat :=
-  if h : i < b.size then if isSpace (b.get ⟨i, h⟩) then skipSpace b (i + 1) else i else i
+  if h : i < b.size then if isSpace (b[i]) then skipSpace b (i + 1) else i else i
 termination_by b.size - i
 
 def wordEnd (b : ByteArray) (i : Nat) : Nat :=
-  if h : i < b.size then if isSpace (b.get ⟨i, h⟩) then i else wordEnd b (i + 1) else i
+  if h : i < b.size then if isSpace (b[i]) then i else wordEnd b (i + 1) else i
 termination_by b.size - i
 
 /-- What is wrong at `i`, with the line and at most 20 bytes of the word there. -/
@@ -34,7 +34,7 @@ def unexpected {α} (b : ByteArray) (i : Nat) (want : String) : Parse α :=
 
 def digits (b : ByteArray) (i acc : Nat) : Nat × Nat :=
   if h : i < b.size then
-    let c := b.get ⟨i, h⟩
+    let c := b[i]
     if 48 ≤ c && c ≤ 57 && acc < 2 ^ 31 then digits b (i + 1) (10 * acc + (c - 48).toNat) else (acc, i)
   else (acc, i)
 termination_by b.size - i
@@ -88,7 +88,7 @@ def readCon : Reader Con := fun b i => do
 
 def readHeader (b : ByteArray) : Parse Nat := do
   let i := skipSpace b 0
-  if (b.extract i (wordEnd b i)).data ≠ "count".toUTF8.data then unexpected b i "'count 1'"
+  if (b.extract i (wordEnd b i)).toList ≠ "count".toUTF8.toList then unexpected b i "'count 1'"
   let (v, j) ← readNat b (i + 5)
   if v ≠ 1 then unexpected b (i + 5) "version 1"
   return j

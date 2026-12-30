@@ -45,14 +45,14 @@ theorem ws_congr {F G : Assign → Nat} : ∀ {V : List Nat} {σ : Assign},
   | x :: V, σ, h => by
     have step : ∀ b, ws V F (upd σ x b) = ws V G (upd σ x b) := fun b => ws_congr fun τ ht => h τ fun v hv => by
       rw [ht v fun m => hv (List.mem_cons_of_mem _ m)]
-      simp [upd, show v ≠ x from fun e => hv (e ▸ List.mem_cons_self _ _)]
+      simp [upd, show v ≠ x from fun e => hv (e ▸ List.mem_cons_self)]
     simp only [ws, step]
 
 theorem ws_upd {F : Assign → Nat} {x : Nat} {b : Bool} : ∀ {V : List Nat} (σ : Assign), x ∉ V →
     ws V F (upd σ x b) = ws V (fun τ => F (upd τ x b)) σ
   | [], _, _ => rfl
   | v :: V, σ, h => by
-    have hv : v ≠ x := fun e => h (e ▸ List.mem_cons_self _ _)
+    have hv : v ≠ x := fun e => h (e ▸ List.mem_cons_self)
     have hV : x ∉ V := fun m => h (List.mem_cons_of_mem _ m)
     simp only [ws]
     rw [← ws_upd _ hV, ← ws_upd _ hV, upd_comm σ hv true b, upd_comm σ hv false b]
@@ -62,7 +62,7 @@ theorem ws_rename {F G : Assign → Nat} : ∀ {Z D : List (Nat × Nat)} {σ σ'
     (∀ d ∈ D, d.1 ∉ Z.map (·.1) ∧ d.2 ∉ Z.map (·.2)) → (∀ d ∈ D, σ d.1 = σ' d.2) →
     (∀ τ τ', (∀ d, d ∈ D ∨ d ∈ Z → τ d.1 = τ' d.2) → F τ = G τ') →
     ws (Z.map (·.1)) F σ = ws (Z.map (·.2)) G σ'
-  | [], D, σ, σ', _, _, _, hs, h => h σ σ' fun d hd => hs d (hd.resolve_right (List.not_mem_nil d))
+  | [], D, σ, σ', _, _, _, hs, h => h σ σ' fun d hd => hs d (hd.resolve_right (List.not_mem_nil))
   | (x, i) :: Z, D, σ, σ', f1, f2, hd, hs, h => by
     have step : ∀ b, ws (Z.map (·.1)) F (upd σ x b) = ws (Z.map (·.2)) G (upd σ' i b) := fun b =>
       ws_rename (D := (x, i) :: D) f1.2 f2.2
@@ -74,14 +74,14 @@ theorem ws_rename {F G : Assign → Nat} : ∀ {Z D : List (Nat × Nat)} {σ σ'
           cases List.mem_cons.mp m with
           | inl e => subst e; simp [upd]
           | inr m =>
-            have a : d.1 ≠ x := fun e => (hd d m).1 (e ▸ List.mem_cons_self _ _)
-            have b : d.2 ≠ i := fun e => (hd d m).2 (e ▸ List.mem_cons_self _ _)
+            have a : d.1 ≠ x := fun e => (hd d m).1 (e ▸ List.mem_cons_self)
+            have b : d.2 ≠ i := fun e => (hd d m).2 (e ▸ List.mem_cons_self)
             simp only [upd, if_neg a, if_neg b, hs d m])
         (fun τ τ' ht => h τ τ' fun d m => ht d (by
           rcases m with m | m
           · exact .inl (List.mem_cons_of_mem _ m)
           · cases List.mem_cons.mp m with
-            | inl e => exact .inl (e ▸ List.mem_cons_self _ _)
+            | inl e => exact .inl (e ▸ List.mem_cons_self)
             | inr m => exact .inr m))
     simp only [List.map_cons, ws, step]
 
@@ -286,7 +286,7 @@ theorem expand_map (f : Trie → Trie) : ∀ ps : List (Trie × Nat), expand (ps
 theorem expand_mem {t : Trie} : ∀ {ps : List (Trie × Nat)}, t ∈ expand ps → ∃ p ∈ ps, p.1 = t
   | (u, k) :: ps, h => by
     cases List.mem_append.mp h with
-    | inl h => exact ⟨_, List.mem_cons_self _ _, (List.eq_of_mem_replicate h).symm⟩
+    | inl h => exact ⟨_, List.mem_cons_self, (List.eq_of_mem_replicate h).symm⟩
     | inr h => obtain ⟨p, hp, e⟩ := expand_mem h; exact ⟨p, List.mem_cons_of_mem _ hp, e⟩
 
 theorem mem_expand {t : Trie} {k : Nat} (hk : k ≠ 0) : ∀ {ps : List (Trie × Nat)}, (t, k) ∈ ps → t ∈ expand ps
@@ -366,7 +366,7 @@ theorem mask_bit (p : Open → Bool) (q : Nat) : ∀ O : List Open, (mask p O).t
       · split at h
         · rename_i hp
           rw [testBit_bit] at h
-          exact ⟨o, List.mem_cons_self _ _, hp, by simpa using h⟩
+          exact ⟨o, List.mem_cons_self, hp, by simpa using h⟩
         · simp at h
       · exact ⟨e, List.mem_cons_of_mem _ he, h⟩
     · rintro ⟨e, he, hp, h⟩
@@ -623,7 +623,7 @@ theorem open_right {n x : Nat} {O : List Open} {F D : List Cl} {a a' : Acc} {c :
           subst this
           rw [hl] at ge ⊢
           cases hb : hit x b c <;> simp_all
-        · simp only [hq, decide_False, Bool.not_false, Bool.or_true, Bool.and_true]; exact ge
+        · simp only [hq, decide_false, Bool.not_false, Bool.or_true, Bool.and_true]; exact ge
     · rw [hclr, off_bit, (hr.rows b q hq).2]
       have := hr.high o hm
       have : ¬ o.pos = q := by omega
@@ -791,7 +791,7 @@ theorem go_ok {n : Nat} (Q : List Bool → Nat) : ∀ {o : List Nat} {P : List C
     · rename_i a ha
       obtain ⟨D, hr, hD⟩ := openAll_right (start_right hp hh hn) ha
       have ih := go_ok Q h hf.2 (hr.places.filter _) (fun d hd => hr.high d (List.mem_filter.mp hd).1)
-        ((List.length_map _ _).trans hn) σ
+        ((List.length_map _).trans hn) σ
       rw [ih, sum_step a _ (fun b k => ws o (fun τ => if P.all (ev τ) && sem O k τ then Q (rowVals k τ 0 F) else 0) (upd σ x b))]
       · simp only [Table.sum, Nat.add_zero]; rfl
       · intro b k m acc
@@ -853,7 +853,7 @@ theorem numb_mem : ∀ {W : List Nat} {p i x : Nat}, W[i]? = some x → (x, p + 
   | [], p, i, x, h => by simp at h
   | y :: W, p, 0, x, h => by
     have : y = x := by simpa using h
-    subst this; exact List.mem_cons_self _ _
+    subst this; exact List.mem_cons_self
   | y :: W, p, i + 1, x, h => by
     have := numb_mem (p := p + 1) (i := i) (x := x) (by simpa using h)
     rw [show p + (i + 1) = p + 1 + i from by omega]
@@ -878,7 +878,7 @@ theorem find_mem {pos : Array Nat} {B : Block} (hB : B.ok) {x i : Nat} (h : B.fi
   split at h
   · rename_i e
     cases h
-    rw [hB, Array.getElem?_eq_data_get?, List.get?_eq_getElem?] at e
+    rw [hB, ← Array.getElem?_toList] at e
     have := numb_mem (p := 0) e
     rwa [Nat.zero_add] at this
   · cases h
@@ -888,7 +888,7 @@ theorem has_mem {pos : Array Nat} {B : Block} (hB : B.ok) {l : Nat × Bool} (h :
   cases e : B.find pos l.1 with
   | none => rw [e] at h; cases h
   | some i =>
-    have := List.mem_map_of_mem (·.1) (find_mem hB e)
+    have := List.mem_map_of_mem (f := (·.1)) (find_mem hB e)
     rwa [numb_fst] at this
 
 def key (l : Nat × Bool) : Nat := 2 * l.1 + l.2.toNat
@@ -977,7 +977,7 @@ theorem trie_ok {d : Nat} {a : Local} {t : Trie} (h : a.trie d = some t) : a.Hol
       have hr : (numb 0 W).map (·.2) = (numb 0 (List.replicate a.size 0)).map (·.2) :=
         numb_same W _ 0 (by rw [hW, List.length_replicate])
       rw [Trie.ofTable_ok, Trie.sum_nil, Nat.add_zero,
-        go_ok Q ht (hr ▸ numb_fresh W 0) trivial (fun _ m => absurd m (List.not_mem_nil _)) hd σ, hr]
+        go_ok Q ht (hr ▸ numb_fresh W 0) trivial (fun _ m => absurd m (List.not_mem_nil)) hd σ, hr]
       simp only [Table.sum, Nat.one_mul, Nat.add_zero, rowVals_zero]
       congr 1
       funext τ
@@ -1069,7 +1069,7 @@ theorem ev_agree {ρ τ : Assign} {c : Cl} (h : ∀ l ∈ c, ρ l.1 = τ l.1) : 
   | nil => rfl
   | cons l c ih =>
     rw [List.any_cons, List.any_cons, ih fun m hm => h m (List.mem_cons_of_mem _ hm)]
-    simp only [litVal, h l (List.mem_cons_self _ _)]
+    simp only [litVal, h l (List.mem_cons_self)]
 
 theorem all_congr {α : Type} {f g : α → Bool} {l : List α} (h : ∀ a ∈ l, f a = g a) : l.all f = l.all g := by
   apply Bool.eq_iff_iff.mpr
@@ -1087,8 +1087,8 @@ theorem block_ok {pos : Array Nat} {L S : List Cl} {B : Block} {d : Nat} {t : Tr
   have := ws_rename (Z := numb 0 B.vars) (D := []) (σ := σ) (σ' := σ')
     (F := fun τ => if B.own pos L τ then Q (S.map (B.part pos τ)) else 0)
     (G := fun τ => if (B.toLocal pos L S).own.all (ev τ) then Q ((B.toLocal pos L S).rows.map (ev τ)) else 0)
-    ((numb_fst _ _).symm ▸ hf) (numb_fresh _ _) (fun _ m => absurd m (List.not_mem_nil _))
-    (fun _ m => absurd m (List.not_mem_nil _)) (fun τ τ' ht => by
+    ((numb_fst _ _).symm ▸ hf) (numb_fresh _ _) (fun _ m => absurd m (List.not_mem_nil))
+    (fun _ m => absurd m (List.not_mem_nil)) (fun τ τ' ht => by
       have ht : ∀ d ∈ numb 0 B.vars, τ d.1 = τ' d.2 := fun d m => ht d (.inr m)
       have h1 : (B.toLocal pos L S).own.all (ev τ') = B.own pos L τ := by
         unfold Block.toLocal Block.own
@@ -1141,7 +1141,7 @@ def allVars : List Block → List Nat
   | B :: Bs => B.vars ++ allVars Bs
 
 theorem Fresh.split : ∀ {A B : List Nat}, Fresh (A ++ B) → Fresh A ∧ Fresh B ∧ ∀ v ∈ A, v ∉ B
-  | [], _, h => ⟨trivial, h, fun _ m => absurd m (List.not_mem_nil _)⟩
+  | [], _, h => ⟨trivial, h, fun _ m => absurd m (List.not_mem_nil)⟩
   | a :: A, B, h => by
     obtain ⟨h1, h2, h3⟩ := Fresh.split (A := A) h.2
     refine ⟨⟨fun m => h.1 (List.mem_append.mpr (.inl m)), h1⟩, h2, fun v hv => ?_⟩
@@ -1164,7 +1164,7 @@ theorem blocks_ok {pos : Array Nat} {L S : List Cl} {V' : List Nat} : ∀ {Bs : 
       rename_i t ts
       have hf : Fresh (B.vars ++ (allVars Bs ++ V')) := by rw [← List.append_assoc]; exact hf
       obtain ⟨f1, f2, f3⟩ := Fresh.split hf
-      have hb := hB B (List.mem_cons_self _ _)
+      have hb := hB B (List.mem_cons_self)
       show _ = ws ((B.vars ++ allVars Bs) ++ V') _ σ
       rw [List.append_assoc, ws_append]
       simp only [choices]
@@ -1203,7 +1203,7 @@ theorem toCl_ev (σ : Assign) : ∀ {c : Con}, plain c = true → ev σ (c.filte
     cases e : asLit f with
     | none => rw [e] at h; cases h.1
     | some l =>
-      rw [List.filterMap_cons_some _ _ _ e]
+      rw [List.filterMap_cons_some e]
       show (litVal σ l || ev σ (c.filterMap asLit)) = (f.eval σ || Con.eval c σ)
       rw [toCl_ev σ (c := c) h.2, asLit_val e]
 
@@ -1227,7 +1227,7 @@ theorem takeAll_ok : ∀ {xs V V' : List Nat}, takeAll xs V = some V' → Fresh 
 
 def places : List Block → Array Nat → Array Nat
   | [], a => a
-  | B :: Bs, a => places Bs ((numb 0 B.vars).foldl (fun a e => a.setD e.1 e.2) a)
+  | B :: Bs, a => places Bs ((numb 0 B.vars).foldl (fun a e => a.setIfInBounds e.1 e.2) a)
 
 def run (p : Blocks) (V : List Nat) (R : List Con) : Option Nat :=
   if R.all plain then
@@ -1235,7 +1235,7 @@ def run (p : Blocks) (V : List Nat) (R : List Con) : Option Nat :=
     let Bs := p.blocks.map fun W => (⟨W, ofList W⟩ : Block)
     match takeAll (allVars Bs) V with
     | some V' =>
-      let pos := places Bs (mkArray (V.foldl max 0 + 1) 0)
+      let pos := places Bs (Array.replicate (V.foldl max 0 + 1) 0)
       let S := L.filter fun c => !Bs.any (·.inside pos c)
       if S.all fun c => c.all fun l => Bs.any (·.has pos l) then
         match tries S.length (group (Bs.map (Block.toLocal pos L S))) with
@@ -1271,7 +1271,7 @@ theorem sound (p : Blocks) : Sound p.run := fun V R r h hf _ σ => by
           obtain ⟨pm, fr⟩ := takeAll_ok hV hf
           rw [solve_ok, blocks_ok (tries_ok hts) (fun B hB => by
               obtain ⟨W, _, rfl⟩ := List.mem_map.mp hB
-              exact ofList_eq W) fr _ σ (List.length_replicate _ _), ws_count, count_perm pm]
+              exact ofList_eq W) fr _ σ (List.length_replicate), ws_count, count_perm pm]
           refine congrArg (fun f => count _ f σ) (funext fun ρ => ?_)
           generalize p.blocks.map (fun W => (⟨W, ofList W⟩ : Block)) = Bs at *
           generalize places Bs _ = pos at *
@@ -1297,7 +1297,7 @@ theorem sound (p : Blocks) : Sound p.run := fun V R r h hf _ σ => by
               obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc.1
               rw [hR d hd]; exact h d hd
           · rintro ⟨h1, h2⟩ d hd
-            have hc := List.mem_map_of_mem (·.filterMap asLit) hd
+            have hc := List.mem_map_of_mem (f := (·.filterMap asLit)) hd
             rw [← hR d hd]
             cases e : Bs.any (·.inside pos (d.filterMap asLit))
             · have m := h2 _ ⟨hc, by simp only [e]; rfl⟩

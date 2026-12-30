@@ -45,13 +45,13 @@ private def scanChunk (g : BDNNF.Circuit) (shown : Option (Array Bool))
 def satChunk (g : BDNNF.Circuit) (shown : Option (Array Bool))
     (qs : Array (List Int)) : Option (Array String) := do
   guard (qs.size ≤ 64)
-  return (← scanChunk g shown qs (mkArray (2*g.vars+2) 0)).1
+  return (← scanChunk g shown qs (Array.replicate (2*g.vars+2) 0)).1
 
 def satMany (i : Input) (g : BDNNF.Circuit) (args : List String) : Option String := do
   let shown := i.shown
   -- Each chunk has at most 64 lanes. Reuse the dense mask table
   -- and clear only slots written by the preceding chunk.
-  let mut kill := mkArray (2*g.vars+2) (0 : UInt64)
+  let mut kill := Array.replicate (2*g.vars+2) (0 : UInt64)
   let mut qs := #[]
   let mut out := #[]
   let mut current := []

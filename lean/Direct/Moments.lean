@@ -21,14 +21,14 @@ deriving Inhabited
 Several selectors of the same bridge may belong to the same block.
 Repeated occurrences of their option ID are intentional. -/
 def owners (p : Plan) : Option (Array (List Site)) := do
-  let mut owner := mkArray p.num p.layers.size
+  let mut owner := Array.replicate p.num p.layers.size
   for j in [:p.layers.size] do
     for (tag,_) in p.layers[j]!.block.guards do
       let k := tag.log2
       if p.initial.testBit k then continue
       guard (owner[k]! == p.layers.size || owner[k]! == j)
       owner := owner.set! k j
-  let mut grouped := mkArray p.layers.size []
+  let mut grouped := Array.replicate p.layers.size []
   for layer in p.layers do
     for r in layer.finish do
       for s in r do
@@ -38,7 +38,7 @@ def owners (p : Plan) : Option (Array (List Site)) := do
   return grouped
 
 def matrix (p : Plan) (sites : Array (List Site)) : M Matrix := do
-  let mut columns := mkArray p.links []
+  let mut columns := Array.replicate p.links []
   let mut mult := #[]
   let mut ends := #[]
   let mut length := 0
@@ -84,7 +84,7 @@ def moments (m : Matrix) : M (Nat × Nat × Nat) := do
   for c in m.columns do
     if c.isEmpty then return (0,0,0)
     charge (1+c.length)
-    map := map.insert c (map.findD c 0+1)
+    map := map.insert c (map.getD c 0+1)
   let mut groups := #[]
   let mut states := 1
   for (c,n) in map.toList do
@@ -97,7 +97,7 @@ def moments (m : Matrix) : M (Nat × Nat × Nat) := do
   for state in [:states] do
     let mut code := state
     let mut coeff : Int := 1
-    let mut powers := mkArray m.multiplicities.size 0
+    let mut powers := Array.replicate m.multiplicities.size 0
     for (c,b) in groups do
       let k := code%b.size
       code := code/b.size

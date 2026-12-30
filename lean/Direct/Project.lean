@@ -20,7 +20,7 @@ structure Context where
 
 structure State where
   db : Jump.State
-  cache : Lean.HashMap Rows Counts := {}
+  cache : Std.HashMap Rows Counts := {}
   stored : Nat := 0
   total : Counts := zero
 

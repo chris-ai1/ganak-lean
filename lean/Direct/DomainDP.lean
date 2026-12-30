@@ -14,7 +14,7 @@ def orderTwins (p : Problem) : Problem × Nat := Id.run do
   for a in [:p.allowed.size] do
     let mask := p.edges[a]!.foldl (fun m e => m ||| 2^e.1) (2^a)
     let key := (mask,p.allowed[a]!)
-    classes := classes.insert key (a :: classes.findD key [])
+    classes := classes.insert key (a :: classes.getD key [])
   let mut edges := p.edges
   let mut scale := 1
   for (_,vs) in classes.toList do
@@ -37,7 +37,7 @@ def propagate (p : Problem) (fuel : Nat) : Option (Array Nat × Nat × Nat) := d
   let n := p.allowed.size
   let mut masks := p.allowed
   let mut queue := Array.range n
-  let mut queued := mkArray n true
+  let mut queued := Array.replicate n true
   let mut left := fuel
   let mut removed := 0
   for pos in [:65*n] do

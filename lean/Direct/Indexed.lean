@@ -44,14 +44,14 @@ def components (cfg : Search.Config) (p : Problem) (inc : Search.Incidence) :
     Array Part := Id.run do
   let ps := Search.components cfg (p.rows.foldl Array.push #[]) inc
   if ps.size == 1 then return #[⟨ps[0]!.vars,p⟩]
-  let mut owner : Lean.HashMap Nat Nat := {}
+  let mut owner : Std.HashMap Nat Nat := {}
   let mut blocks := #[]
   for q in ps do
     for v in q.vars do owner := owner.insert v blocks.size
     blocks := blocks.push (⟨q.vars,{}⟩ : Part)
   for r in p.items do
     let x::_ := r.lits | continue
-    let some j := owner.find? x.natAbs | continue
+    let some j := owner.get? x.natAbs | continue
     blocks := blocks.modify j fun q => { q with problem := ⟨q.problem.items.push r⟩ }
   return blocks
 

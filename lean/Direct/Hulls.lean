@@ -22,8 +22,8 @@ def bit (v : Nat) := 2^(v-1)
 def decode (n : Nat) (rs : Rows) : Option Encoding := do
   let mut positive := []
   let mut negative := []
-  let mut targets := mkArray (n+1) 0
-  let mut used := mkArray (n+1) false
+  let mut targets := Array.replicate (n+1) 0
+  let mut used := Array.replicate (n+1) false
   for r in rs do
     guard (!r.isEmpty && r.length ≤ 128)
     for x in r do used := used.set! x.natAbs true
@@ -34,7 +34,7 @@ def decode (n : Nat) (rs : Rows) : Option Encoding := do
       let x := (min a b).natAbs
       let y := (max a b).natAbs
       targets := targets.modify x (· ||| bit y)
-  let mut seen := mkArray (n+1) false
+  let mut seen := Array.replicate (n+1) false
   let mut pairs := []
   let mut bridges := []
   let mut sides := 0
@@ -64,7 +64,7 @@ def decode (n : Nat) (rs : Rows) : Option Encoding := do
 abbrev States := HashMap Nat Counts
 
 def push (h : States) (k : Nat) (z : Counts) : States :=
-  h.insert k (branches true (h.findD k zero) z)
+  h.insert k (branches true (h.getD k zero) z)
 
 /-- The extra high bit records whether the current bridge has a
 witness. A second selector can cover a point already in the hull.
@@ -96,7 +96,7 @@ def witnesses (cfg : Config) (e : Encoding) : M States := do
 abbrev Signed := HashMap Nat Int
 
 def addTerm (h : Signed) (m : Nat) (k : Int) : Signed :=
-  let v := h.findD m 0+k
+  let v := h.getD m 0+k
   if v == 0 then h.erase m else h.insert m v
 
 /-- Inclusion-exclusion over inadmissible points. Terms with identical
@@ -133,7 +133,7 @@ def evaluate (cfg : Config) (e : Encoding) : M Counts := do
   for (h,w) in states.toList do
     for (f,k) in es do
       let m := h ||| f
-      let mut z := cache.findD m zero
+      let mut z := cache.getD m zero
       if !cache.contains m then
         charge (1+e.pairs.length)
         z := complete cfg e.pairs m

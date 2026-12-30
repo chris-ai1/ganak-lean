@@ -27,14 +27,14 @@ def plan (n : Nat) (rows : Rows) (cfg : Config) (ranks : Array Nat)
   if !ranks.isEmpty then
     vs := vs.qsort fun a b => ranks[a]! > ranks[b]! || (ranks[a]! == ranks[b]! && a < b)
   let vars := vs.filter (inProj cfg.shown) ++ vs.filter (fun v => !inProj cfg.shown v)
-  let mut rank := mkArray (n+1) n
+  let mut rank := Array.replicate (n+1) n
   for j in [:n] do rank := rank.set! vars[j]! j
-  let mut groups : Array Rows := mkArray n []
+  let mut groups : Array Rows := Array.replicate n []
   for c in rows do
     let j := c.foldl (fun j x => min j rank[x.natAbs]!) n
     guard (j < n)
     groups := groups.modify j (c :: ·)
-  let mut steps := mkArray n ({} : Step)
+  let mut steps := Array.replicate n ({} : Step)
   let mut free := []
   let mut width := 0
   for j in [:n] do
@@ -85,7 +85,7 @@ def build (p : Plan) (budget : Nat) : Option Graph := do
         let rest := need ^^^ (need &&& hit)
         let mut id := 0
         if rest &&& s.ends == 0 then
-          if let some k := ids.find? rest then id := k
+          if let some k := ids.get? rest then id := k
           else
             guard (next.size < 131072)
             next := next.push rest

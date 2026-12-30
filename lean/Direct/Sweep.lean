@@ -35,7 +35,7 @@ private def plan (cfg : Config) (fs : Array Group) (degree : Array Nat)
     if charge > left then break
     left := left-charge
     let mut rem := degree
-    let mut active := mkArray degree.size false
+    let mut active := Array.replicate degree.size false
     let mut live := #[]
     let mut hidden := (fs.filter (·.hidden)).size
     let mut todo := (Array.range fs.size).map (fun j => (j+start*fs.size/trials)%fs.size)
@@ -57,7 +57,7 @@ private def plan (cfg : Config) (fs : Array Group) (degree : Array Nat)
           pick := j
           score := cost
       let id := todo[pick]!
-      todo := todo.eraseIdx pick
+      todo := todo.eraseIdxIfInBounds pick
       let group := fs[id]!
       if group.hidden then hidden := hidden-1
       let mut merged := live
@@ -90,7 +90,7 @@ private def plan (cfg : Config) (fs : Array Group) (degree : Array Nat)
 private def projection (merged scope : Array Nat) : Array Nat := Id.run do
   let mut a := #[0]
   for v in merged do
-    let bit := match scope.indexOf? v with
+    let bit := match scope.finIdxOf? v with
       | none => 0
       | some j => 2^j.val
     for k in [:a.size] do a := a.push (a[k]!+bit)
@@ -106,7 +106,7 @@ private def execute (cfg : Config) (fs : Array Group) (steps : Array Step)
     let charge := 16*size+g.bad.length+step.merged.size^2
     guard (charge ≤ left)
     left := left-charge
-    let mut allow := mkArray (2^g.vars.size) true
+    let mut allow := Array.replicate (2^g.vars.size) true
     for m in g.bad do allow := allow.set! m false
     let idx := projection step.merged g.vars
     -- Old live bits are the low bits. Newly introduced coordinates
@@ -118,7 +118,7 @@ private def execute (cfg : Config) (fs : Array Group) (steps : Array Step)
     for shown in [false,true] do
       for v in step.close do
         if inProj cfg.shown v != shown then continue
-        let j ← vars.indexOf? v
+        let j ← vars.finIdxOf? v
         let bit := 2^j.val
         let lo := literal cfg v false
         let hi := literal cfg v true
@@ -142,7 +142,7 @@ def run (i : Input) (fuel : Nat) : Option Answer := do
   let grouped := Tables.groupRows (Array.range (i.vars+1)) rows
   guard (grouped.size ≤ 768)
   let mut fs := #[]
-  let mut degree := mkArray (i.vars+1) 0
+  let mut degree := Array.replicate (i.vars+1) 0
   for (scope,bad) in grouped.toList do
     for v in scope do degree := degree.modify v (·+1)
     fs := fs.push (⟨scope.toArray,bad,scope.any (fun v => !inProj cfg.shown v)⟩ : Group)

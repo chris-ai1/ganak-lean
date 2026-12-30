@@ -46,7 +46,7 @@ def orDie {α} (file : String) (r : Parse α) : IO α :=
 
 /-- What a file starts like, if known. -/
 def kind (b : ByteArray) : Option String :=
-  let starts := fun (m : ByteArray) => (b.extract 0 m.size).data == m.data
+  let starts := fun (m : ByteArray) => (b.extract 0 m.size).toList == m.toList
   if isCircuit b then some "a circuit"
   else if isProof b then some "a proof for a circuit"
   else if Arjun.isProofFile b then some "a proof of arjun"
@@ -141,10 +141,10 @@ def text {α} (file : String) (b : ByteArray) (parse : String → Parse α) : IO
 
 def readCnf (file : String) : IO Input := do
   let b ← readBytes file "a CNF"
-  if (b.extract 0 2).data != #[0x1f, 0x8b] then return ← text file b parseCnf
+  if (b.extract 0 2).toList != [0x1f, 0x8b] then return ← text file b parseCnf
   -- through stdin, or gzip wants the name to end in .gz
   let r ← IO.Process.output { cmd := "sh", args := #["-c", "gzip -dc < \"$1\"", "sh", file] }
-  if r.exitCode ≠ 0 then failFile file s!"gzip failed: {r.stderr.trim}"
+  if r.exitCode ≠ 0 then failFile file s!"gzip failed: {r.stderr.trimAscii}"
   orDie file (parseCnf r.stdout)
 
 /-- Milliseconds as seconds. -/

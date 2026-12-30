@@ -20,7 +20,7 @@ def rewrite (rows : Rows) (rep : HashMap Int Int) : Rows := Id.run do
     let mut row := #[]
     let mut taut := false
     for x in c do
-      let y := rep.findD x x
+      let y := rep.getD x x
       if seen.contains (-y) then
         taut := true
         break
@@ -43,7 +43,7 @@ def contract (n : Nat) (rows : Rows) (fuel : Nat) : Option System := do
     s := { s with left := s.left-price }
     let some rep := Preprocess.aliases rs | return { s with rows := [[]] }
     if rep.isEmpty then break
-    s := { s with rows := rewrite rs rep, roots := s.roots.map (fun x => rep.findD x x) }
+    s := { s with rows := rewrite rs rep, roots := s.roots.map (fun x => rep.getD x x) }
   let dedupCost := 8 * volume s.rows
   if dedupCost > s.left/2 || s.rows.length < 2 then return s
   return { s with rows := Reduce.deduplicate s.rows, left := s.left-dedupCost }
@@ -52,7 +52,7 @@ abbrev Column := Direct.Unique.Column
 
 def columns (i : Input) (roots : Array Int) : Array Column := Id.run do
   let shown := i.shown
-  let mut cs := mkArray (i.vars+1) ({} : Column)
+  let mut cs := Array.replicate (i.vars+1) ({} : Column)
   for v in [1:i.vars+1] do
     if !inProj shown v then continue
     let x := roots[v]!
@@ -76,7 +76,7 @@ def trim (s : System) (cs : Array Column) : Trimmed := Id.run do
   let rows := (s.rows.foldl Array.push #[])
   let widths := rows.map List.length
   let inc := incidence s.rows
-  let mut live := mkArray rows.size true
+  let mut live := Array.replicate rows.size true
   let mut defined : HashMap Nat Unit := {}
   let mut left := s.left
   let mut todo := inc.toList.map (·.1)
@@ -84,7 +84,7 @@ def trim (s : System) (cs : Array Column) : Trimmed := Id.run do
     let v :: rest := todo | break
     todo := rest
     if defined.contains v || cs[v]!.hi != cs[v]!.lo then continue
-    let ids := inc.findD v []
+    let ids := inc.getD v []
     if ids.length+1 > left/2 then break
     left := left-(ids.length+1)
     let js := ids.filter fun j => live[j]!
@@ -116,7 +116,7 @@ structure Plan where
   definitions : Nat
 
 def pack (i : Input) (s : System) (cs : Array Column) (t : Trimmed) : Plan := Id.run do
-  let mut dense := mkArray (i.vars+1) 0
+  let mut dense := Array.replicate (i.vars+1) 0
   let mut num : Array (Gauss × Gauss) := #[(.one,.one)]
   let mut visible := #[]
   let mut weighted := false
@@ -133,7 +133,7 @@ def pack (i : Input) (s : System) (cs : Array Column) (t : Trimmed) : Plan := Id
       aliases := aliases+1
       continue
     let a := cs[v]!
-    if let some b := s.fixed.find? v then
+    if let some b := s.fixed.get? v then
       mult := mult * (if b then a.hi else a.lo)
     else if t.defined.contains v then mult := mult*a.hi
     else if !occ.contains v then
@@ -151,7 +151,7 @@ def pack (i : Input) (s : System) (cs : Array Column) (t : Trimmed) : Plan := Id
   let n := num.size-1
   let cnf := t.rows.map fun r => r.map fun x => (⟨dense[x.natAbs]!,decide (x>0)⟩ : Lit)
   let proj := if visible.size == n then none else some visible.toList
-  let weights := if weighted then some ({num, den := mkArray num.size 1} : Weighting) else none
+  let weights := if weighted then some ({num, den := Array.replicate num.size 1} : Weighting) else none
   let input : Input := { vars := n, cnf, proj, weights }
   return ⟨input,2^fullFree,2^shownFree,mult,den,t.left,aliases,s.fixed.size,t.defined.size⟩
 

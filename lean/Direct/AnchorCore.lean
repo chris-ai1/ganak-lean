@@ -47,7 +47,7 @@ structure Graph where
   edges : Vec
 deriving Inhabited
 
-def Graph.empty (n : Nat) : Graph := ⟨mkArray n #[],mkArray n 0⟩
+def Graph.empty (n : Nat) : Graph := ⟨Array.replicate n #[],Array.replicate n 0⟩
 def Graph.edge (g : Graph) (a b : Nat) := g.edges[a]!.testBit b
 
 def Graph.connect (g : Graph) (a b : Nat) : Graph :=
@@ -76,8 +76,8 @@ def idx (x : Int) := x.natAbs-1
 reorientation. Solve these parity conditions component by component,
 preferring long covers to unit covers and frequent conflicts. -/
 def orient (n : Nat) (rs : Rows) : M (Array Bool) := do
-  let mut links : Array (List (Nat × Bool)) := mkArray n []
-  let mut freq := mkArray (2*n) 0
+  let mut links : Array (List (Nat × Bool)) := Array.replicate n []
+  let mut freq := Array.replicate (2*n) 0
   let mut seeds := #[]
   let mut units := #[]
   for c in rs do
@@ -98,8 +98,8 @@ def orient (n : Nat) (rs : Rows) : M (Array Bool) := do
       let x : Int := Int.ofNat (k/2+1)
       seeds := seeds.push (if k%2 == 0 then -x else x)
   for v in [:n] do seeds := seeds.push (Int.ofNat (v+1))
-  let mut signs := mkArray n false
-  let mut seen := mkArray n false
+  let mut signs := Array.replicate n false
+  let mut seen := Array.replicate n false
   for x in seeds do
     if seen[idx x]! then continue
     let mut queue := #[idx x]
@@ -120,10 +120,10 @@ def orient (n : Nat) (rs : Rows) : M (Array Bool) := do
 def incidence (n : Nat) (rs : Rows) : M (Option Raw) := do
   let signs ← orient n rs
   let mut g := Graph.empty n
-  let mut unit : Array (Option Bool) := mkArray n none
+  let mut unit : Array (Option Bool) := Array.replicate n none
   let mut known : HashMap Vec Unit := {}
   let mut cs := #[]
-  let mut covered := mkArray n false
+  let mut covered := Array.replicate n false
   for c in rs do
     let x::xs := c | failure
     let v := idx x

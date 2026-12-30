@@ -17,18 +17,18 @@ def bounds (vs : Array Nat) (rs : Rows) : Option (Nat × Nat) := do
   let rep ← Preprocess.aliases rs
   let mut back : HashMap Nat Int := {}
   for v in vs do
-    let x := rep.findD v v
+    let x := rep.getD v v
     guard (!back.contains x.natAbs)
     back := back.insert x.natAbs (if x > 0 then (v:Int) else -(v:Int))
   let mut groups : HashMap (Bool × Nat) (HashMap (List Nat) Unit) := {}
   for c in Compact.rewrite rs rep do
     if c.isEmpty || c.any (fun x => !back.contains x.natAbs) then continue
-    let lits := c.map fun x => (back.findD x.natAbs 0) * (if x > 0 then 1 else -1)
+    let lits := c.map fun x => (back.getD x.natAbs 0) * (if x > 0 then 1 else -1)
     let pos := decide (lits.headD 0 > 0)
     if !lits.all (fun x => decide (x > 0) == pos) then continue
     let key := (pos,c.length)
     let scope := ((lits.foldl Array.push #[]).map Int.natAbs).qsort (· < ·)
-    groups := groups.insert key ((groups.findD key {}).insert scope.toList ())
+    groups := groups.insert key ((groups.getD key {}).insert scope.toList ())
   let mut lo := 0
   let mut hi := vs.size
   for ((pos,k),g) in groups.toList do
@@ -56,7 +56,7 @@ def step (cfg : Config) (states : Keys) (v remaining lo hi fuel : Nat)
       if rows.any List.isEmpty then continue
       let q := Reduce.deduplicate rows
       let z := product a (literal cfg v bit)
-      let old := out.findD (q,k) zero
+      let old := out.getD (q,k) zero
       if old.visible == 0 then memory := memory+volume q
       guard (memory ≤ 1000000 && out.size < 65536)
       out := out.insert (q,k) ⟨z.full+old.full,z.visible+old.visible,z.mass+old.mass⟩

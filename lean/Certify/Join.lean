@@ -91,14 +91,14 @@ open Bdd Bulk
 def counter (j : Join) (size : Nat) (inner : List Nat) (ops : List Op) : Option Nat :=
   let n := inner.length
   let places := 2 ^ min j.bits 24
-  let (A, s) := inputs inner 0 (mkArray size 0) ⟨#[⟨n, 0, 0⟩, ⟨n, 0, 0⟩], mkArray places [], mkArray places ⟨0, 0, 0, 0⟩⟩
+  let (A, s) := inputs inner 0 (Array.replicate size 0) ⟨#[⟨n, 0, 0⟩, ⟨n, 0, 0⟩], Array.replicate places [], Array.replicate places ⟨0, 0, 0, 0⟩⟩
   match runOps (n + 2) ops A [] s with
   | none => none
   | some (rs, s) => match group (n + 2) (j.groups.map (·.1)) rs s with
     | none => none
     | some (rs, s) =>
       let own := inner.drop j.shared
-      (walk s.nodes n (times s.nodes (j.groups.map (·.2)) own j.shared) (inner.take j.shared) 0 rs (mkArray (2 ^ min j.bits 20) none)).map (·.1)
+      (walk s.nodes n (times s.nodes (j.groups.map (·.2)) own j.shared) (inner.take j.shared) 0 rs (Array.replicate (2 ^ min j.bits 20) none)).map (·.1)
 
 def run (j : Join) : List Nat → List Con → Option Nat := j.circuit.runWith j.counter
 
@@ -114,7 +114,8 @@ theorem ofForm_ok (f : Form) (ρ : Assign) : (ofForm f).eval ρ = f.eval ρ := b
       intro e
       rw [List.foldl_cons, ih]
       simp only [Expr.eval, parity]
-      cases ρ v <;> cases parity ρ vs <;> cases e.eval ρ <;> rfl
+      by_cases h1 : ρ v = true <;> by_cases h2 : parity ρ vs = true <;> by_cases h3 : Expr.eval ρ e = true <;>
+        simp [h1, h2, h3]
   rw [ofForm, key]; rfl
 
 theorem ofAnd_ok (ρ : Assign) : ∀ K : List Form, (ofAnd K).eval ρ = K.all (·.eval ρ)
@@ -191,7 +192,7 @@ theorem both_mono {s t : Store} {rs : List Nat} (h : ∀ r ∈ rs, r < s.nodes.s
   | nil => rfl
   | cons r rs ih =>
     show (den o _ σ r && both o _ rs σ) = (den o _ σ r && both o _ rs σ)
-    rw [x.2 _ (h r (List.mem_cons_self _ _)), ih fun q m => h q (List.mem_cons_of_mem _ m)]
+    rw [x.2 _ (h r (List.mem_cons_self)), ih fun q m => h q (List.mem_cons_of_mem _ m)]
 
 /-- `rs` in `t` instead of `s`, where they all hold if `φ` does. -/
 def Roots (o : Nat → Nat) (s t : Store) (rs : List Nat) (φ : Assign → Bool) : Prop :=
@@ -261,7 +262,7 @@ theorem andAll_ok {fuel : Nat} : ∀ {rs : List Nat} {a : Nat} {s : Store} {b : 
     · cases h
     rename_i a1 s1 h1
     have hr' := fun q m => hr q (List.mem_cons_of_mem _ m)
-    have ⟨g1, x1, b1, v1⟩ := ite_ok h1 hs (hr r (List.mem_cons_self _ _)) ha (Nat.lt_of_lt_of_le (by decide) hs.1)
+    have ⟨g1, x1, b1, v1⟩ := ite_ok h1 hs (hr r (List.mem_cons_self)) ha (Nat.lt_of_lt_of_le (by decide) hs.1)
     have ⟨g2, x2, b2, v2⟩ := andAll_ok h g1 b1 fun q m => Nat.lt_of_lt_of_le (hr' q m) x1.1
     refine ⟨g2, x1.trans x2, b2, fun σ => ?_⟩
     rw [v2]; dsimp only
@@ -309,15 +310,15 @@ theorem inputs_ok {O : List Nat} : ∀ {vs : List Nat} {l : Nat} {A : Array Nat}
     rename_i r s1 h1
     have two := hs.1
     have ⟨g1, x1, b1, v1⟩ := mk_ok (o := (O.getD · 0)) h1 hs (by omega) (by omega)
-    have hv0 := hv v (List.mem_cons_self _ _)
+    have hv0 := hv v (List.mem_cons_self)
     have at_l : O.getD l 0 = v := by
       have g : (O.drop l)[0]? = some v := by rw [← hO]; simp
       rw [List.getElem?_drop, Nat.add_zero] at g
-      rw [List.getD_eq_getElem?, g]; rfl
-    have ⟨g2, b2, x2, same, all⟩ := inputs_ok (O := O) h (by rw [Nat.add_comm, ← List.drop_drop, ← hO]; rfl) hf.2
+      rw [List.getD_eq_getElem?_getD, g]; rfl
+    have ⟨g2, b2, x2, same, all⟩ := inputs_ok (O := O) h (by rw [← List.drop_drop, ← hO]; rfl) hf.2
       (fun u m => by rw [put_size]; exact hv u (List.mem_cons_of_mem _ m)) g1 (below_put (hA.mono x1) b1)
     refine ⟨g2, b2, x1.trans x2, fun u hu => ?_, fun u hu σ => ?_⟩
-    · rw [same u fun m => hu (List.mem_cons_of_mem _ m), put_other _ fun e : v = u => hu (e ▸ List.mem_cons_self _ _)]
+    · rw [same u fun m => hu (List.mem_cons_of_mem _ m), put_other _ fun e : v = u => hu (e ▸ List.mem_cons_self)]
     · cases List.mem_cons.mp hu with
       | inr m => exact all u m σ
       | inl e =>
@@ -344,7 +345,7 @@ theorem truth_agree : ∀ {ops : List Op} {K : Nat → Bool} {σ τ : Assign}, O
       | inr k => exact absurd (by simpa [Op.outs] using k) ne
   | .test c :: ops, K, σ, τ, h, e => by
     have ce : c.eval σ = c.eval τ := Con.eval_agree fun f hf v hv =>
-      e v (h.1 v (Define.mem_conVars.mpr ⟨c, List.mem_cons_self _ _, f, hf, hv⟩))
+      e v (h.1 v (Define.mem_conVars.mpr ⟨c, List.mem_cons_self, f, hf, hv⟩))
     show (_ && truth ops _) = (_ && truth ops _)
     rw [ce, truth_agree h.2.2 fun v hv => e v (by simpa [Op.outs] using hv)]
 
@@ -374,10 +375,10 @@ theorem spec_inputs {ops : List Op} (h : ∀ σ, spec ops σ = (truth ops σ).to
     rw [spec_inputs h vs, spec_inputs h vs]; rfl
 
 theorem counter_ok (j : Join) {size : Nat} {inner : List Nat} {ops : List Op} {c : Nat}
-    (ho : ordered (inner.map .input ++ ops) (mkArray size false) = true) (h : j.counter size inner ops = some c) (σ : Assign) :
-    c = count ((inner.map Op.input ++ ops).bind Op.outs) (fun τ => (inner.map Op.input ++ ops).all (·.holds τ)) σ := by
+    (ho : ordered (inner.map .input ++ ops) (Array.replicate size false) = true) (h : j.counter size inner ops = some c) (σ : Assign) :
+    c = count ((inner.map Op.input ++ ops).flatMap Op.outs) (fun τ => (inner.map Op.input ++ ops).all (·.holds τ)) σ := by
   have ⟨ho, hsz⟩ := ordered_ok ho
-  rw [Array.size_mkArray] at hsz
+  rw [Array.size_replicate] at hsz
   have hf := ho.inputs.1
   have hrest := ho.inputs.2
   rw [spec_ok ho]
@@ -393,32 +394,32 @@ theorem counter_ok (j : Join) {size : Nat} {inner : List Nat} {ops : List Op} {c
   split at h
   · cases h
   rename_i qs s3 h3
-  have zero : ∀ v, (mkArray size 0).getD v 0 = 0 := fun v => Hide.getD_mkArray size v 0
+  have zero : ∀ v, (Array.replicate size 0).getD v 0 = 0 := fun v => Hide.getD_mkArray size v 0
   have ⟨g1, b1, _, _, v1⟩ := inputs_ok (O := inner) h1 (by simp) hf
     (fun v m => by
-      rw [Array.size_mkArray]
-      exact hsz (.input v) (List.mem_append_left _ (List.mem_map_of_mem _ m)) v (List.mem_cons_self _ _))
+      rw [Array.size_replicate]
+      exact hsz (.input v) (List.mem_append_left _ (List.mem_map_of_mem m)) v (List.mem_cons_self))
     ⟨Nat.le_refl 2, fun i e he => by
       have hi := lt_of_get he
-      rw [Array.getElem?_eq_getElem _ _ hi, Array.getElem_mkArray] at he
+      rw [Array.getElem?_eq_getElem hi, Array.getElem_replicate] at he
       cases he
       exact ⟨Nat.zero_lt_two, Nat.zero_lt_two, Nat.zero_lt_two, Nat.zero_lt_two, fun σ => by simp only [ite_self]⟩⟩
     (fun v => by rw [zero]; exact Nat.zero_lt_two)
   have ⟨g2, _, b2, v2⟩ := runOps_ok h2 g1 b1 fun _ m => nomatch m
   have ⟨_, _, _, v3⟩ := group_ok h3 g2 b2
-  have none : ∀ v, (mkArray size false).getD v false = false := none_marked size
+  have none : ∀ v, (Array.replicate size false).getD v false = false := none_marked size
   have value : both (inner.getD · 0) s3.nodes qs = truth ops := funext fun τ => by
     rw [v3, v2]
     show (true && truth ops _) = _
     rw [Bool.true_and]
     exact truth_agree hrest fun v hv => v1 v (by simpa [none] using hv) τ
   have whole : inner.drop j.shared = levels inner j.shared inner.length := by
-    rw [levels, List.take_length_le (by rw [List.length_drop]; exact Nat.le_refl _)]
-  have memo : Memo.Ok inner s3.nodes (mkArray (2 ^ min j.bits 20) Option.none) := fun i k hk => by
+    rw [levels, List.take_of_length_le (by rw [List.length_drop]; exact Nat.le_refl _)]
+  have memo : Memo.Ok inner s3.nodes (Array.replicate (2 ^ min j.bits 20) Option.none) := fun i k hk => by
     have hi := lt_of_get hk
-    rw [Array.getElem?_eq_getElem _ _ hi, Array.getElem_mkArray] at hk
+    rw [Array.getElem?_eq_getElem hi, Array.getElem_replicate] at hk
     cases hk
-  obtain ⟨m, hm, rfl⟩ := Option.map_eq_some'.mp h
+  obtain ⟨m, hm, rfl⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨c, M⟩ := m
   have ok := walk_ok (O := inner) (N := s3.nodes) (e := inner.length) (W := inner.drop j.shared) (fun _ _ => times_ok hf whole) hf
     (by rw [List.take_append_drop, levels, List.drop_zero, Nat.sub_zero, List.take_length]) c M hm memo

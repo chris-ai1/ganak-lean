@@ -4,7 +4,7 @@ These modules are executable translations and adaptations of Ganak simplificatio
 
 ## How to run
 
-From the Lean package, use Lean 4.10.0 and run
+From the Lean package, use Lean 4.38.0-rc2 and run
 
 ```sh
 lake build direct Direct.Precheck

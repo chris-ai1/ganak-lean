@@ -17,7 +17,7 @@ def main : IO Unit := do
     let vs := (List.range n).filter fun v => state.testBit (v+12)
     let i : Input := ⟨n,rows.map (fun r => r.map fun x => ⟨x.natAbs,decide (x > 0)⟩),some (vs.map (·+1)),none⟩
     let mut models := 0
-    let mut projections : Lean.HashMap Nat Unit := {}
+    let mut projections : Std.HashMap Nat Unit := {}
     let mask := vs.foldl (fun acc v => acc ||| (1 <<< v)) 0
     for m in [:2^n] do
       if rows.all (fun r => r.any fun x => m.testBit (x.natAbs-1) == decide (x > 0)) then

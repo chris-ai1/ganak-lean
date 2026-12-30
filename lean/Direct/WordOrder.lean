@@ -26,7 +26,7 @@ def rankCodes (d : Domains) (drivers operands : IDs) (owner : Array (Option Nat)
   let k := drivers.length
   let first ← operands.head?
   let some pivot := owner[first]! | none
-  let mut codes := mkArray d.legal.size []
+  let mut codes := Array.replicate d.legal.size []
   for r in [:k-1] do
     let x ← unique (d.legal[pivot]!.filter fun x =>
       d.unary pivot x == 0 &&
@@ -60,7 +60,7 @@ def addEdge (es : HashMap Nat (Nat × Nat)) (t : Int) (a b : Nat) :
 
 def classify (d : Domains) (labels : IDs) : Option (Array (Option Nat) × IDs × IDs) := do
   let n := d.legal.size
-  let mut owner := mkArray n (none : Option Nat)
+  let mut owner := Array.replicate n (none : Option Nat)
   let mut drivers := []
   let mut operands := []
   for i in labels do
@@ -88,8 +88,8 @@ def checkPair (d : Domains) (codes : Array IDs) (owner : Array (Option Nat)) (k 
   let tag := d.pair i j (codes[i]!.headD 0) (codes[j]!.headD 0)
   let edge := if distinct || before then none else some tag
   let mut blocked := false
-  for (a,x) in codes[i]!.enum do
-    for (b,y) in codes[j]!.enum do
+  for (x,a) in codes[i]!.zipIdx do
+    for (y,b) in codes[j]!.zipIdx do
       let expected : Int :=
         if before then
           if (if owner[i]! == some j then decide (a < b) else decide (a > b)) then 0 else -1
@@ -116,7 +116,7 @@ def topology (d : Domains) (ext : Option Nat) : Option Topology := do
   let mut edges : HashMap Nat (Nat × Nat) := {}
   let mut blocked := []
   for i in labels do
-    for (x,r) in codes[i]!.enum do
+    for (r,x) in codes[i]!.zipIdx do
       let tag := d.unary i r
       if x == k-1 then edges ← addEdge edges tag i n
       else guard (tag == 0)

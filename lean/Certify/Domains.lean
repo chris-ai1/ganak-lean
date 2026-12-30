@@ -31,7 +31,7 @@ def sumOver (g : Nat → Nat) : List Nat → Nat
 theorem sumOver_congr {g h : Nat → Nat} : ∀ {l : List Nat}, (∀ x ∈ l, g x = h x) → sumOver g l = sumOver h l
   | [], _ => rfl
   | x :: l, e => by
-    simp only [sumOver, e x (List.mem_cons_self _ _), sumOver_congr fun y m => e y (List.mem_cons_of_mem _ m)]
+    simp only [sumOver, e x (List.mem_cons_self), sumOver_congr fun y m => e y (List.mem_cons_of_mem _ m)]
 
 theorem count_zero {f : Assign → Bool} : ∀ {W : List Nat} {σ : Assign},
     (∀ τ, Agree σ τ W → f τ = false) → count W f σ = 0
@@ -54,15 +54,15 @@ theorem count_none {f : Assign → Bool} {W : List Nat} : ∀ {d : List Nat} {σ
     (∀ τ, Agree σ τ (d ++ W) → f τ = true → ∀ v ∈ d, τ v = false) → count (d ++ W) f σ = count W f (clear σ d)
   | [], σ, _, _, _ => by
     show count W f σ = _
-    exact congrArg _ (funext fun v => (if_neg (List.not_mem_nil v)).symm)
+    exact congrArg _ (funext fun v => (if_neg (List.not_mem_nil)).symm)
   | y :: d, σ, hd, hf, h => by
-    have hy : y ∉ d ++ W := fun m => (List.mem_append.mp m).elim hf.1 (hd y (List.mem_cons_self _ _))
+    have hy : y ∉ d ++ W := fun m => (List.mem_append.mp m).elim hf.1 (hd y (List.mem_cons_self))
     show count (d ++ W) f (upd σ y true) + count (d ++ W) f (upd σ y false) = _
     have t : count (d ++ W) f (upd σ y true) = 0 := count_zero fun τ a => by
       cases e : f τ with
       | false => rfl
       | true =>
-        have := h τ (agree_upd a) e y (List.mem_cons_self _ _)
+        have := h τ (agree_upd a) e y (List.mem_cons_self)
         rw [a y hy] at this; simp [upd] at this
     rw [t, Nat.zero_add, count_none (fun v m => hd v (List.mem_cons_of_mem _ m)) hf.2
       fun τ a e v m => h τ (agree_upd a) e v (List.mem_cons_of_mem _ m)]
@@ -83,7 +83,7 @@ theorem count_only {f : Assign → Bool} {W : List Nat} : ∀ {d : List Nat} {σ
     | false => rfl
     | true => obtain ⟨x, m, _⟩ := h τ a e; cases m
   | y :: d, σ, hd, hf, h, h1 => by
-    have hy : y ∉ d ++ W := fun m => (List.mem_append.mp m).elim hf.1 (hd y (List.mem_cons_self _ _))
+    have hy : y ∉ d ++ W := fun m => (List.mem_append.mp m).elim hf.1 (hd y (List.mem_cons_self))
     have hd' : ∀ v ∈ d, v ∉ W := fun v m => hd v (List.mem_cons_of_mem _ m)
     show count (d ++ W) f (upd σ y true) + count (d ++ W) f (upd σ y false) = _
     have yes : count (d ++ W) f (upd σ y true) = count W f (only σ (y :: d) y) := by
@@ -92,7 +92,7 @@ theorem count_only {f : Assign → Bool} {W : List Nat} : ∀ {d : List Nat} {σ
         | false => rfl
         | true =>
           have ty : τ y = true := by rw [a y hy]; simp [upd]
-          have := h1 τ (agree_upd a) e v (List.mem_cons_of_mem _ m) y (List.mem_cons_self _ _) hv ty
+          have := h1 τ (agree_upd a) e v (List.mem_cons_of_mem _ m) y (List.mem_cons_self) hv ty
           exact absurd (this ▸ m) hf.1]
       refine congrArg _ (funext fun v => ?_)
       by_cases e : v = y
@@ -131,7 +131,8 @@ def h01 : UInt64 := 0x0101010101010101
 def ones (x : UInt64) : UInt64 :=
   let x : UInt64 := x - ((x >>> 1) &&& m1)
   let x : UInt64 := (x &&& m2) + ((x >>> 2) &&& m2)
-  (((x + (x >>> 4)) &&& m4) * h01) >>> 56
+  -- The constant comes first, or unfolding `search` makes Lean count down from it.
+  (h01 * ((x + (x >>> 4)) &&& m4)) >>> 56
 
 /-- The place of the domain with the fewest values left for its links. Any place would do. -/
 def fewest (dead : Nat) : List Dom → (i : Nat) → (best links : UInt64) → (at_ : Nat) → Nat
@@ -306,7 +307,7 @@ theorem Fresh.perm {A B : List Nat} (p : Perm A B) : Fresh A → Fresh B := by
   | cons x p ih => exact fun h => ⟨fun m => h.1 ((p.mem x).mpr m), ih h.2⟩
   | swap x y l =>
     intro h
-    exact ⟨fun m => (List.mem_cons.mp m).elim (fun e => h.1 (e ▸ List.mem_cons_self _ _)) h.2.1,
+    exact ⟨fun m => (List.mem_cons.mp m).elim (fun e => h.1 (e ▸ List.mem_cons_self)) h.2.1,
       fun m => h.1 (List.mem_cons_of_mem _ m), h.2.2⟩
   | trans _ _ ih1 ih2 => exact fun h => ih2 (ih1 h)
 
@@ -325,7 +326,7 @@ theorem search_ok {no : Array Nat} {f : Assign → Bool} (F : Facts no f) : ∀ 
     obtain ⟨p, len, mem⟩ := takeAt_ok ht
     have hf : Fresh (e.vars ++ flat r) := Fresh.perm p hf
     obtain ⟨_, fr, disj⟩ := fresh_append hf
-    have g := hg e ((mem e).mpr (List.mem_cons_self _ _))
+    have g := hg e ((mem e).mpr (List.mem_cons_self))
     have h : Inv no f σ dead (e.vars ++ flat r) (e.vars :: r.map Dom.vars) := h.congr (fun v => p.mem v) fun c => by
       show c ∈ (d :: L).map Dom.vars ↔ c ∈ (e :: r).map Dom.vars
       simp only [List.mem_map]
@@ -357,14 +358,14 @@ theorem search_ok {no : Array Nat} {f : Assign → Bool} (F : Facts no f) : ∀ 
 
 /-! ### Small facts -/
 
-theorem zeros (n a : Nat) : (mkArray n 0).getD a 0 = 0 := by
+theorem zeros (n a : Nat) : (Array.replicate n 0).getD a 0 = 0 := by
   unfold Array.getD; split
-  · exact Array.getElem_mkArray n 0 _
+  · exact Array.getElem_replicate _
   · rfl
 
-theorem fresh_part {d : List Nat} : ∀ {L : List (List Nat)}, d ∈ L → Fresh L.join → Fresh d
+theorem fresh_part {d : List Nat} : ∀ {L : List (List Nat)}, d ∈ L → Fresh L.flatten → Fresh d
   | e :: L, m, h => by
-    obtain ⟨h1, h2, _⟩ := fresh_append (A := e) (B := L.join) h
+    obtain ⟨h1, h2, _⟩ := fresh_append (A := e) (B := L.flatten) h
     cases List.mem_cons.mp m with
     | inl e => exact e ▸ h1
     | inr m => exact fresh_part m h2
@@ -373,7 +374,7 @@ theorem contains_mem {d : List Nat} : ∀ {L : List (List Nat)}, L.contains d = 
   | [], h => by cases h
   | e :: L, h => by
     simp only [List.contains_cons, Bool.or_eq_true, beq_iff_eq] at h
-    exact h.elim (fun e => e ▸ List.mem_cons_self _ _) fun h => List.mem_cons_of_mem _ (contains_mem h)
+    exact h.elim (fun e => e ▸ List.mem_cons_self) fun h => List.mem_cons_of_mem _ (contains_mem h)
 
 /-! ### Reading the constraints -/
 
@@ -441,8 +442,8 @@ theorem pair_over {V : List Nat} {c : Con} {a b : Nat} (ho : ∀ f ∈ c, ∀ v 
     · cases h
       intro v hv
       cases hv with
-      | inl e => exact ho _ (List.mem_cons_self _ _) v (e ▸ List.mem_cons_self _ _)
-      | inr e => exact ho _ (List.mem_cons_of_mem _ (List.mem_cons_self _ _)) v (e ▸ List.mem_cons_self _ _)
+      | inl e => exact ho _ (List.mem_cons_self) v (e ▸ List.mem_cons_self)
+      | inr e => exact ho _ (List.mem_cons_of_mem _ (List.mem_cons_self)) v (e ▸ List.mem_cons_self)
   · cases h
 
 def orBit (A : Array Nat) (a b : Nat) : Array Nat := Bulk.put A a (A.getD a 0 ||| Sweep.bit b)
@@ -538,7 +539,7 @@ def read (doms V : List Nat) (R : List Con) : Option (Array Nat × List (List Na
   match getDoms (ofList R) doms with
   | none => none
   | some L =>
-    match Blocks.takeAll L.join V, addPairs R (mkArray (V.foldl max 0 + 1) 0) with
+    match Blocks.takeAll L.flatten V, addPairs R (Array.replicate (V.foldl max 0 + 1) 0) with
     | some [], some no => if R.all (known L) = true ∧ L.all (exclusive no) = true then some (no, L) else none
     | _, _ => none
 
@@ -547,7 +548,7 @@ def run (p : Domains) (V : List Nat) (R : List Con) : Option Nat :=
   | none => none
   | some (no, L) => some (search no L.length 0 (L.map (dom no (L.map maskOf))))
 
-theorem flat_dom {no ms} : ∀ L : List (List Nat), flat (L.map (dom no ms)) = L.join
+theorem flat_dom {no ms} : ∀ L : List (List Nat), flat (L.map (dom no ms)) = L.flatten
   | [] => rfl
   | d :: L => congrArg (d ++ ·) (flat_dom L)
 
@@ -556,11 +557,11 @@ theorem vars_dom {no ms} : ∀ L : List (List Nat), (L.map (dom no ms)).map Dom.
   | d :: L => congrArg (d :: ·) (vars_dom L)
 
 structure Read (no : Array Nat) (f : Assign → Bool) (V : List Nat) (L : List (List Nat)) : Prop where
-  perm : Perm V L.join
-  fresh : Fresh L.join
+  perm : Perm V L.flatten
+  fresh : Fresh L.flatten
   facts : Facts no f
   groups : ∀ d ∈ L, Group no f d
-  inv : ∀ σ, Inv no f σ 0 L.join L
+  inv : ∀ σ, Inv no f σ 0 L.flatten L
 
 theorem read_ok {doms V : List Nat} {R : List Con} {no : Array Nat} {L : List (List Nat)} (h : read doms V R = some (no, L))
     (hf : Fresh V) (ho : Over V R) : Read no (evalAll R) V L := by
@@ -599,7 +600,7 @@ theorem read_ok {doms V : List Nat} {R : List Con} {no : Array Nat} {L : List (L
           have := List.all_eq_true.mp (List.all_eq_true.mp (List.all_eq_true.mp hc.2 _ md) a ma) b mb
           simp only [Bool.or_eq_true, beq_iff_eq] at this
           exact this.elim (fun e => absurd e ne) id
-        have inv : ∀ σ, Inv no (evalAll R) σ 0 L.join L := by
+        have inv : ∀ σ, Inv no (evalAll R) σ 0 L.flatten L := by
           intro σ
           refine ⟨fun v _ e => (by rw [Nat.zero_testBit] at e; cases e), fun τ _ _ one two => evalAll_iff.mpr fun c mc => ?_⟩
           have hk := List.all_eq_true.mp hc.1 c mc
@@ -610,7 +611,7 @@ theorem read_ok {doms V : List Nat} {R : List Con} {no : Array Nat} {L : List (L
             have pe := pairOf_eval (σ := τ) e
             refine pe.2.mpr fun ⟨tx, ty⟩ => ?_
             have n := (iff x y).mpr ⟨c, mc, .inl e⟩
-            have inU : ∀ v, (v = x ∨ v = y) → v ∈ L.join := fun v hv => (pm.mem v).mp (pair_over (ho c mc) e v hv)
+            have inU : ∀ v, (v = x ∨ v = y) → v ∈ L.flatten := fun v hv => (pm.mem v).mp (pair_over (ho c mc) e v hv)
             exact two x (inU x (.inl rfl)) y (inU y (.inr rfl)) pe.1 tx ty n
           | none =>
             rw [e] at hk
@@ -635,7 +636,7 @@ theorem sound (p : Domains) : Sound p.run := by
     refine search_ok r.facts (by rw [List.length_map]; exact Nat.le_refl _) (by rw [flat_dom]; exact r.fresh) ?_
       (by rw [flat_dom, vars_dom]; exact r.inv σ)
     intro d m
-    exact r.groups _ (by rw [← vars_dom (no := no) (ms := L.map maskOf) L]; exact List.mem_map_of_mem _ m)
+    exact r.groups _ (by rw [← vars_dom (no := no) (ms := L.map maskOf) L]; exact List.mem_map_of_mem m)
 
 section
 private def pos (l : List Nat) : Con := l.map fun v => ⟨[v], false⟩

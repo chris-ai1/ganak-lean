@@ -49,7 +49,7 @@ def price (p : Plan) (symbols : Vec) : M Nat := do
     else copies := 1
   let first := transpose symbols
   let b := p.groups[1]!
-  let rest ← complete b p.groups[2]! first #[] #[] (mkArray b.degree 0)
+  let rest ← complete b p.groups[2]! first #[] #[] (Array.replicate b.degree 0)
   return (← plain first)*rest*names*(p.perms.size/stabilizer)
 
 /-- Build an unordered multiset of label neighborhoods. The next mask
@@ -99,7 +99,7 @@ def reorder (q : Nat) (groups : Groups) : Groups := Id.run do
     named := named ||| 2^chosen
   let mut result : Groups := #[]
   for g in groups do
-    let mut pattern := mkArray q 0
+    let mut pattern := Array.replicate q 0
     for i in [:q] do
       for j in [:q] do
         if g.conflict[order[i]!]!.testBit order[j]! then pattern := pattern.modify i (· ||| 2^j)
@@ -122,7 +122,7 @@ def evaluate (p : Problem) : M (Nat × String) := do
   if valid == 0 then return (0,info)
   let perms ← automorphisms groups #[] (full q) #[]
   let a := groups[0]!
-  let mut masks := mkArray q #[]
+  let mut masks := Array.replicate q #[]
   for bits in [1:2^q] do
     if pop bits != a.degree then continue
     let mut ok := true
@@ -131,7 +131,7 @@ def evaluate (p : Problem) : M (Nat × String) := do
         ok := false
         break
     if ok then masks := masks.modify (least bits) (·.push bits)
-  let total ← visit ⟨q,groups,perms,masks⟩ #[] (mkArray q 0) 0 perms
+  let total ← visit ⟨q,groups,perms,masks⟩ #[] (Array.replicate q 0) 0 perms
   -- Every assignment uses all q names, and all restricted cells are
   -- mutually adjacent. The same number of renamings works in each orbit.
   guard (total % fact q == 0)

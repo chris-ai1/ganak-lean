@@ -9,8 +9,8 @@ the outer calculation may apply the global scale and denominator. -/
 def embedded (i : Input) (rs : Search.Rows) : Search.Config × Indexed.Part := Id.run do
   let host := fun v => 2*(i.vars+1-v)
   let vars := ((List.range i.vars).map (·+1)).map host
-  let mut shown := mkArray (2*i.vars+2) true
-  let mut prices := mkArray (2*i.vars+2) ((⟨37,9⟩,⟨-12,5⟩) : Gauss × Gauss)
+  let mut shown := Array.replicate (2*i.vars+2) true
+  let mut prices := Array.replicate (2*i.vars+2) ((⟨37,9⟩,⟨-12,5⟩) : Gauss × Gauss)
   let original := i.shown
   for v in [1:i.vars+1] do
     shown := shown.set! (host v) (inProj original v)
@@ -18,7 +18,7 @@ def embedded (i : Input) (rs : Search.Rows) : Search.Config × Indexed.Part := I
       | some w => (w.weights v true,w.weights v false)
       | none => (Gauss.one,Gauss.one)
     prices := prices.set! (host v) pair
-  let w : Weighting := { num := prices, den := mkArray prices.size 37, scale := ⟨29,-31⟩, scaleDen := 13 }
+  let w : Weighting := { num := prices, den := Array.replicate prices.size 37, scale := ⟨29,-31⟩, scaleDen := 13 }
   let remapped := rs.map fun c => c.map fun (x : Int) =>
     let y := Int.ofNat (host x.natAbs)
     if x < 0 then -y else y

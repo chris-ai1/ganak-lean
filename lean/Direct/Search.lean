@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: MIT
 import Direct.Transversal
-import Lean.Data.HashMap
 
 namespace Direct.Search
 open Lean Certify
@@ -57,7 +56,7 @@ def normalize (i : Input) : Option Rows := do
     let mut row := #[]
     for l in c do
       guard (0 < l.var && l.var ≤ i.vars)
-      if let some prev := signs.find? l.var then
+      if let some prev := signs.get? l.var then
         if prev != l.pos then taut := true
       else
         signs := signs.insert l.var l.pos
@@ -80,7 +79,7 @@ def restrictRows (rows : Rows) (t : Trail) : Rows := Id.run do
     let mut keep := #[]
     let mut sat := false
     for x in row do
-      if let some bit := t.find? x.natAbs then
+      if let some bit := t.get? x.natAbs then
         if bit == decide (x > 0) then
           sat := true
           break
@@ -101,7 +100,7 @@ def propagate (rows : Rows) (vs : List Nat) (e : Engine) :
     for row in rs do
       if row.isEmpty then return (none,st)
       if let [x] := row then
-        if let some b := t.find? x.natAbs then
+        if let some b := t.get? x.natAbs then
           if b != decide (x>0) then return (none,st)
         else
           change := true
@@ -114,7 +113,7 @@ def incidence (rs : Rows) : Incidence := Id.run do
   let mut inc : Incidence := {}
   let mut id := 0
   for row in rs do
-    for x in row do inc := inc.insert x.natAbs (id :: inc.findD x.natAbs [])
+    for x in row do inc := inc.insert x.natAbs (id :: inc.getD x.natAbs [])
     id := id+1
   return inc
 
@@ -124,7 +123,7 @@ def outside (cfg : Config) (vs : List Nat) (t : Trail) (inc : Incidence) : Count
   let mut freeHidden := 0
   for v in vs do
     if inc.contains v then continue
-    if let some b := t.find? v then
+    if let some b := t.get? v then
       if cfg.weights.isSome then ans := product ans (literal cfg v b)
     else if cfg.weights.isSome then ans := product ans (unconstrained cfg v)
     else if inProj cfg.shown v then freeShown := freeShown+1
@@ -140,7 +139,7 @@ deriving Inhabited
 
 def components (cfg : Config) (rs : Array (List Int)) (inc : Incidence) : Array Part := Id.run do
   let mut out := #[]
-  let mut seen := mkArray rs.size false
+  let mut seen := Array.replicate rs.size false
   let mut visited : HashMap Nat Unit := {}
   for i in [:rs.size] do
     if seen[i]! then continue
@@ -156,7 +155,7 @@ def components (cfg : Config) (rs : Array (List Int)) (inc : Incidence) : Array 
         if visited.contains v then continue
         visited := visited.insert v ()
         vs := vs.push v
-        let ids := inc.findD v []
+        let ids := inc.getD v []
         let s := ids.length + (if inProj cfg.shown v then rs.size+1 else 0)
         if best == 0 || s > score then
           best := v
@@ -179,7 +178,7 @@ def visit (cfg : Config) (depth : Nat) (rows : Rows) (vs : List Nat)
     let inc := incidence rs
     let scalar := outside cfg vs units inc
     if rs.isEmpty then return (scalar,t)
-    if let some z := t.cache.find? rs then return (product scalar z,t)
+    if let some z := t.cache.get? rs then return (product scalar z,t)
     let parts := components cfg (rs.foldl Array.push #[]) inc
     let mut st := t
     let mut z := one

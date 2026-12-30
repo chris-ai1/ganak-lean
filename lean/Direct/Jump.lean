@@ -69,7 +69,7 @@ def attach (s : State) (r : Row) : State :=
   match r with
   | [a,b] =>
     let j := s.clauses.size
-    let links := if s.binary.isEmpty then mkArray s.watches.size [] else s.binary
+    let links := if s.binary.isEmpty then Array.replicate s.watches.size [] else s.binary
     let links := links.modify (slot a) ((b,j) :: ·)
     let links := links.modify (slot b) ((a,j) :: ·)
     { s with clauses := s.clauses.push ⟨r,a,b⟩, binary := links }
@@ -83,7 +83,7 @@ def enqueue (s : State) (x : Int) (why : Option Row) : State :=
 
 def setup (n : Nat) (rows : List Row) (fuel : Nat) : Option State := do
   guard (n ≤ 2000000 && fuel > n)
-  let mut s : State := { values := mkArray (n+1) 0, phase := mkArray (n+1) true, activity := mkArray (n+1) 0, watches := mkArray (2*n+2) [], left := fuel-n }
+  let mut s : State := { values := Array.replicate (n+1) 0, phase := Array.replicate (n+1) true, activity := Array.replicate (n+1) 0, watches := Array.replicate (2*n+2) [], left := fuel-n }
   for r in rows do
     let cost := 1 + r.length
     guard (cost ≤ s.left)
@@ -94,7 +94,7 @@ def setup (n : Nat) (rows : List Row) (fuel : Nat) : Option State := do
     for x in r do
       let v := x.natAbs
       guard (0 < v && v ≤ n)
-      if let some prev := signs.find? v then
+      if let some prev := signs.get? v then
         if prev != x then taut := true
       else
         signs := signs.insert v x
@@ -144,7 +144,7 @@ def visit (s : State) (x : Int) : Option State := do
       if let some y := alt then
         t := { t with clauses := t.clauses.set! id ⟨c.row,other,y⟩, watches := watch t.watches y id }
         continue
-      if let some u := t.usage.find? id then
+      if let some u := t.usage.get? id then
         let stats := { u with used := true, total := u.total+1 }
         t := { t with usage := t.usage.insert id stats }
       if val == 0 then t := enqueue t other (some c.row)
@@ -195,7 +195,7 @@ def bumpReasons (s : State) (c : Conflict) (bump : Nat) : Option State := do
     if e.level > 0 then nonroot := nonroot.insert e.lit.natAbs e
   let mut activity := s.activity
   for x in rest do
-    let some e := nonroot.find? x.natAbs | continue
+    let some e := nonroot.get? x.natAbs | continue
     let some row := e.reason | continue
     for y in row do
       guard (left > 0)

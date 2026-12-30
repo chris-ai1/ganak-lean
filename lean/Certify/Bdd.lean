@@ -40,7 +40,8 @@ def den (o : Nat → Nat) (N : Array Node) (σ : Assign) (r : Nat) : Bool :=
       else false
 termination_by r
 
-def slot (a : Nat) (x y z : Nat) : Nat := (x * 12582917 + y * 4256249 + z * 741457) % a
+/-- The constants come first, or unfolding `mk` and `ite` makes Lean count down from them. -/
+def slot (a : Nat) (x y z : Nat) : Nat := (12582917 * x + 4256249 * y + 741457 * z) % a
 
 def mk (l lo hi : Nat) (s : Store) : Nat × Store :=
   if lo = hi then (lo, s) else
@@ -49,7 +50,7 @@ def mk (l lo hi : Nat) (s : Store) : Nat × Store :=
   let L := U.getD i []
   match L.find? fun r => 2 ≤ r && lo < r && hi < r && N[r]? == some ⟨l, lo, hi⟩ with
   | some r => (r, ⟨N, U, C⟩)
-  | none => (N.size, ⟨N.push ⟨l, lo, hi⟩, U.setD i (N.size :: L), C⟩)
+  | none => (N.size, ⟨N.push ⟨l, lo, hi⟩, U.setIfInBounds i (N.size :: L), C⟩)
 
 /-- `r` where level `l` has the value `b`, if `l` is its top level. -/
 def cof (N : Array Node) (l : Nat) (b : Bool) (r : Nat) : Nat :=
@@ -86,7 +87,7 @@ def ite : Nat → Nat → Nat → Nat → Store → Option (Nat × Store)
             | none => none
             | some (r0, s) =>
               match mk l r0 r1 s with
-              | (r, ⟨N, U, C⟩) => some (r, ⟨N, U, C.setD i ⟨f, g, h, r⟩⟩)
+              | (r, ⟨N, U, C⟩) => some (r, ⟨N, U, C.setIfInBounds i ⟨f, g, h, r⟩⟩)
 
 /-! ### Soundness of the operations -/
 
@@ -94,10 +95,10 @@ variable {o : Nat → Nat}
 
 theorem den_push {N : Array Node} {x : Node} {σ : Assign} : ∀ {r : Nat}, r < N.size → den o (N.push x) σ r = den o N σ r := by
   intro r
-  induction r using Nat.strongInductionOn with
+  induction r using Nat.strongRecOn with
   | ind r ih =>
     intro h
-    rw [den, den, Array.get?_push, if_neg (Nat.ne_of_lt h)]
+    rw [den, den, Array.getElem?_push, if_neg (Nat.ne_of_lt h)]
     split
     · rfl
     · split
@@ -170,18 +171,18 @@ def Good (o : Nat → Nat) (s : Store) : Prop := 2 ≤ s.nodes.size ∧ ∀ (i :
 def Gives (o : Nat → Nat) (s : Store) (r : Nat) (t : Store) (φ : Assign → Bool) : Prop :=
   Good o t ∧ Extends o s.nodes t.nodes ∧ r < t.nodes.size ∧ ∀ σ, den o t.nodes σ r = φ σ
 
-theorem get_setD {α} {a : Array α} {i j : Nat} {x y : α} (h : (a.setD i x)[j]? = some y) : y = x ∨ a[j]? = some y := by
-  unfold Array.setD at h
+theorem get_setD {α} {a : Array α} {i j : Nat} {x y : α} (h : (a.setIfInBounds i x)[j]? = some y) : y = x ∨ a[j]? = some y := by
+  unfold Array.setIfInBounds at h
   split at h
   · rename_i hi
     by_cases e : i = j
     · subst e
-      rw [Array.getElem?_eq_getElem _ _ (by rw [Array.size_set]; exact hi)] at h
-      rw [Array.getElem_set_eq _ _ _ rfl] at h
+      rw [Array.getElem?_eq_getElem (by rw [Array.size_set]; exact hi)] at h
+      rw [Array.getElem_set_self] at h
       exact .inl (Option.some.inj h).symm
     · have hj : j < a.size := by have := lt_of_get h; rwa [Array.size_set] at this
-      rw [Array.getElem?_eq_getElem _ _ (by rw [Array.size_set]; exact hj), Array.getElem_set_ne _ ⟨i, hi⟩ _ (by rw [Array.size_set]; exact hj) e] at h
-      exact .inr (by rw [Array.getElem?_eq_getElem _ _ hj]; exact h)
+      rw [Array.getElem?_eq_getElem (by rw [Array.size_set]; exact hj), Array.getElem_set_ne hi hj e] at h
+      exact .inr (by rw [Array.getElem?_eq_getElem hj]; exact h)
   · exact .inr h
 
 theorem mk_ok {l lo hi r : Nat} {s t : Store} (h : mk l lo hi s = (r, t)) (hs : Good o s) (hlo : lo < s.nodes.size) (hhi : hi < s.nodes.size) :
@@ -206,7 +207,7 @@ theorem mk_ok {l lo hi r : Nat} {s t : Store} (h : mk l lo hi s = (r, t)) (hs : 
       refine ⟨⟨Nat.le_trans hs.1 x.1, fun i e h => (hs.2 i e h).mono x⟩, x, ?_, fun σ => ?_⟩
       · show N.size < (N.push _).size; rw [Array.size_push]; exact Nat.lt_succ_self _
       · show den o (N.push _) σ N.size = _
-        rw [den_node (n := ⟨l, lo, hi⟩) hs.1 (by rw [Array.get?_push, if_pos rfl]) hlo hhi, den_push hlo, den_push hhi]
+        rw [den_node (n := ⟨l, lo, hi⟩) hs.1 (by rw [Array.getElem?_push, if_pos rfl]) hlo hhi, den_push hlo, den_push hhi]
 
 theorem ite_ok : ∀ {k f g h : Nat} {s : Store} {r : Nat} {t : Store}, ite k f g h s = some (r, t) → Good o s → f < s.nodes.size →
     g < s.nodes.size → h < s.nodes.size →
@@ -292,7 +293,7 @@ def walk (N : Array Node) (e : Nat) (fin : List Nat → Memo → Option (Nat × 
         | none => none
         | some (a, M) => match walk N e fin vs (l + 1) (rs.map (cof N l false)) M with
           | none => none
-          | some (b, M) => some (a + b, M.setD i (some ⟨l, e, rs, a + b⟩))
+          | some (b, M) => some (a + b, M.setIfInBounds i (some ⟨l, e, rs, a + b⟩))
       match M[i]? with
       | some (some k) => if k.l = l ∧ k.e = e ∧ k.rs = rs then some (k.c, M) else make M
       | _ => make M
@@ -336,14 +337,14 @@ theorem counts_step {f f1 f0 : Assign → Bool} {v : Nat} {V : List Nat} {a b : 
     (h : ∀ σ, f σ = if σ v then f1 σ else f0 σ) (h1 : Counts f1 V a) (h0 : Counts f0 V b) : Counts f (v :: V) (a + b) := by
   refine ⟨fun σ τ e => ?_, fun σ => ?_⟩
   · have e' := fun x hx => e x (List.mem_cons_of_mem _ hx)
-    rw [h, h, e v (List.mem_cons_self _ _), h1.dep σ τ e', h0.dep σ τ e']
+    rw [h, h, e v (List.mem_cons_self), h1.dep σ τ e', h0.dep σ τ e']
   · have key : ∀ (b : Bool) (U : List Nat) (σ : Assign), v ∉ U → σ v = b → count U f σ = count U (if b then f1 else f0) σ := by
       intro b U
       induction U with
       | nil => intro σ _ e; show (f σ).toNat = _; rw [h, e]; cases b <;> rfl
       | cons u U ih =>
         intro σ m e
-        have ne : v ≠ u := fun e => m (e ▸ List.mem_cons_self _ _)
+        have ne : v ≠ u := fun e => m (e ▸ List.mem_cons_self)
         have m := fun k => m (List.mem_cons_of_mem _ k)
         simp only [count]
         rw [ih _ m (by rw [upd, if_neg ne]; exact e), ih _ m (by rw [upd, if_neg ne]; exact e)]
@@ -371,11 +372,11 @@ theorem levels_cons {O V : List Nat} {v l e : Nat} (fr : Fresh O) (h : v :: V = 
     | nil => rw [he, hd] at h; cases h
     | cons w T =>
       rw [he, hd, List.take_succ_cons] at h
-      have hT : O.drop (l + 1) = T := by rw [Nat.add_comm, ← List.drop_drop, hd]; rfl
+      have hT : O.drop (l + 1) = T := by rw [← List.drop_drop, hd]; rfl
       refine ⟨?_, by rw [hT, (List.cons.inj h).2]; congr 1; omega, f.1⟩
       have g : (O.drop l)[0]? = some w := by rw [hd]; simp
       rw [List.getElem?_drop, Nat.add_zero] at g
-      rw [List.getD_eq_getElem?, g, (List.cons.inj h).1]; rfl
+      rw [List.getD_eq_getElem?_getD, g, (List.cons.inj h).1]; rfl
 
 theorem walk_ok {O : List Nat} {N : Array Node} {e : Nat} {fin : List Nat → Memo → Option (Nat × Memo)} {W : List Nat}
     (hfin : ∀ rs M, Fine O N W rs M (fin rs M)) (fr : Fresh O) :
@@ -407,7 +408,7 @@ theorem walk_ok {O : List Nat} {N : Array Node} {e : Nat} {fin : List Nat → Me
           | none => none
           | some (a, M) => match walk N e fin vs (l + 1) (rs.map (cof N l false)) M with
             | none => none
-            | some (b, M) => some (a + b, M.setD i (some ⟨l, e, rs, a + b⟩))) = some (c, M') →
+            | some (b, M) => some (a + b, M.setIfInBounds i (some ⟨l, e, rs, a + b⟩))) = some (c, M') →
           M'.Ok O N ∧ Counts (both (O.getD · 0) N rs) (v :: (vs ++ W)) c := by
         intro i h
         split at h
@@ -485,7 +486,7 @@ theorem times_ok {O : List Nat} {N : Array Node} {e : Nat} (fr : Fresh O) :
     have front : vs.take b ++ [] = levels O l (l + b) := by
       rw [List.append_nil, hv, levels, levels, List.take_take, Nat.min_eq_left (Nat.le_trans (Nat.not_lt.mp hb) len), Nat.add_sub_cancel_left]
     have back : vs.drop b = levels O (l + b) e := by
-      rw [hv, levels, levels, drop_take, List.drop_drop, Nat.add_comm b l, Nat.sub_sub]
+      rw [hv, levels, levels, drop_take, List.drop_drop, Nat.sub_sub]
     have ⟨m1, k1⟩ := walk_ok (fun rs M => last_ok rs M) fr front _ _ h1 hM
     have ⟨m2, k2⟩ := times_ok fr back _ _ h2 m1
     refine ⟨m2, ?_⟩

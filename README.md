@@ -1,10 +1,10 @@
 # Ganak in Lean | Round 9
 
-This is a standalone source distribution for Lean 4.10.0. It also includes a cumulative patch against Ganak revision c5445a808a0fb8c032d7717c119be317c58983c2. The reference CNFs and the Certify checker come from that revision. The direct counter is experimental. Its soundness has not been proved. A successful count does not constitute a certificate.
+This is a standalone source distribution for Lean 4.38.0-rc2. It was written for Lean 4.10.0 and ported, see "Toolchain" below. It also includes a cumulative patch against Ganak revision c5445a808a0fb8c032d7717c119be317c58983c2. The reference CNFs and the Certify checker come from that revision. The direct counter is experimental. Its soundness has not been proved. A successful count does not constitute a certificate.
 
 ## Quick start
 
-Extract this ZIP. With Lean 4.10.0 and Lake on your path, run the following from the extracted directory.
+Extract this ZIP. With Lean 4.38.0-rc2 and Lake on your path, run the following from the extracted directory.
 
 ```sh
 cd lean
@@ -20,6 +20,15 @@ Run `python3 test_round9.py` from lean/ for the short test suite. It builds the 
 ### Integrity check
 
 Before building or modifying the extracted files, run `sha256sum -c SHA256SUMS` from the directory containing this README on systems with GNU coreutils. The manifest covers every other file in the ZIP.
+
+## Toolchain
+
+The sources in lean/ build with the toolchain named in lean/lean-toolchain, Lean 4.38.0-rc2. The port from Lean 4.10.0 changed names and argument conventions of library lemmas and functions, and the following.
+
+- The direct counter uses `Std.HashMap` in place of `Lean.HashMap`. The order in which a table is traversed can differ, so traces and work counters can differ from those in results.txt, which were recorded with Lean 4.10.0. Counts do not depend on it.
+- The soundness theorems of Certify now depend on `Classical.choice` as well as `propext` and `Quot.sound`. In this toolchain, definitions of the core library that the checker uses, such as `Nat.land`, need it. Certify/Test.lean expects the three axioms.
+- Two functions of the checker have the constant first in a product: `ones` in Certify/Domains.lean and `slot` in Certify/Bdd.lean. The values are the same. Otherwise the kernel runs out of stack when it unfolds them.
+- `direct.patch` and `round9.patch` still hold the Lean 4.10.0 sources.
 
 ## Installation
 
@@ -163,7 +172,7 @@ Strict tables mode declines initial clauses over eight variables, joins with mor
 
 ## Build and count
 
-Run these commands from the extracted directory with Lean 4.10.0 and Lake on PATH. The solver has no package dependencies outside that toolchain.
+Run these commands from the extracted directory with Lean 4.38.0-rc2 and Lake on PATH. The solver has no package dependencies outside that toolchain.
 
 ```sh
 cd lean

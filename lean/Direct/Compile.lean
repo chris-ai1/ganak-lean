@@ -54,14 +54,14 @@ def visit (cfg : Search.Config) (depth : Nat) (rows : Search.Rows) (scope : List
     let mut units := #[]
     let mut free := #[]
     for v in scope do
-      if let some b := t.find? v then
+      if let some b := t.get? v then
         units := units.push (if b then (v : Int) else -(v : Int))
       else if !inc.contains v then
         if inProj cfg.shown v then free := free.push v
         else units := units.push (-(v : Int))
     if rs.isEmpty then return ← conj st #[] units free
     let key := Cache.pack rs
-    if let some a := st.memo.find? key then return ← conj st #[a] units free
+    if let some a := st.memo.get? key then return ← conj st #[a] units free
     let parts := Search.components cfg (rs.foldl Array.push #[]) inc
     let mut active := yes
     if parts.size == 1 then
@@ -94,14 +94,14 @@ def visit (cfg : Search.Config) (depth : Nat) (rows : Search.Rows) (scope : List
     conj st #[active] units free
 
 def compact (ns : Array BDNNF.Node) (root : Nat) : Array BDNNF.Node × Nat := Id.run do
-  let mut live := (mkArray (ns.size+2) false).set! root true
+  let mut live := (Array.replicate (ns.size+2) false).set! root true
   for i in [:ns.size] do
     let id := ns.size+1-i
     if !live[id]! then continue
     match ns[id-2]! with
     | .conj kids .. => for k in kids do live := live.set! k true
     | .choice arcs => for (_,k) in arcs do live := live.set! k true
-  let mut ids := (mkArray (ns.size+2) 0).set! 1 1
+  let mut ids := (Array.replicate (ns.size+2) 0).set! 1 1
   let mut out : Array BDNNF.Node := #[]
   for j in [:ns.size] do
     if !live[j+2]! then continue

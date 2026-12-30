@@ -72,7 +72,7 @@ theorem parity_upd_other {σ : Assign} {x : Nat} {b : Bool} : ∀ {vs : List Nat
     parity (upd σ x b) vs = parity σ vs
   | [], _ => rfl
   | v :: vs, h => by
-    have h1 : v ≠ x := fun e => h (e ▸ List.mem_cons_self _ _)
+    have h1 : v ≠ x := fun e => h (e ▸ List.mem_cons_self)
     simp only [parity, parity_upd_other fun m => h (List.mem_cons_of_mem _ m), upd, if_neg h1]
 
 theorem occurs_pos {x : Nat} : ∀ {vs : List Nat}, x ∈ vs → 0 < occurs x vs
@@ -99,7 +99,7 @@ theorem parity_upd_once {σ : Assign} {x : Nat} : ∀ {vs : List Nat}, occurs x 
 theorem parity_agree {σ τ : Assign} : ∀ {vs : List Nat}, (∀ v ∈ vs, σ v = τ v) → parity σ vs = parity τ vs
   | [], _ => rfl
   | v :: vs, h => by
-    simp only [parity, h v (List.mem_cons_self _ _), parity_agree fun w m => h w (List.mem_cons_of_mem _ m)]
+    simp only [parity, h v (List.mem_cons_self), parity_agree fun w m => h w (List.mem_cons_of_mem _ m)]
 
 theorem Con.eval_agree {σ τ : Assign} {c : Con} (h : ∀ f ∈ c, ∀ v ∈ f.vars, σ v = τ v) :
     c.eval σ = c.eval τ := by
@@ -110,7 +110,7 @@ theorem Con.eval_agree {σ τ : Assign} {c : Con} (h : ∀ f ∈ c, ∀ v ∈ f.
     simp only [List.any_cons]
     rw [ih fun g m => h g (List.mem_cons_of_mem _ m)]
     unfold Form.eval
-    rw [parity_agree (h f (List.mem_cons_self _ _))]
+    rw [parity_agree (h f (List.mem_cons_self))]
 
 theorem Con.within_iff {c : Con} {p : Nat → Bool} : c.within p = true ↔ ∀ f ∈ c, ∀ v ∈ f.vars, p v = true := by
   simp [Con.within, List.all_eq_true]
@@ -125,7 +125,7 @@ theorem evalAll_agree {σ τ : Assign} {R : List Con} (h : ∀ c ∈ R, ∀ f �
   | nil => rfl
   | cons c R ih =>
     simp only [List.all_cons]
-    rw [ih fun d m => h d (List.mem_cons_of_mem _ m), Con.eval_agree (h c (List.mem_cons_self _ _))]
+    rw [ih fun d m => h d (List.mem_cons_of_mem _ m), Con.eval_agree (h c (List.mem_cons_self))]
 
 theorem evalAll_append (R S : List Con) (σ : Assign) : evalAll (R ++ S) σ = (evalAll R σ && evalAll S σ) := by
   apply Bool.eq_iff_iff.mpr
@@ -183,7 +183,7 @@ theorem count_upd {f : Assign → Bool} {x : Nat} {b : Bool} : ∀ {V : List Nat
     count V f (upd σ x b) = count V (fun τ => f (upd τ x b)) σ
   | [], _, _ => rfl
   | v :: V, σ, h => by
-    have hv : v ≠ x := fun e => h (e ▸ List.mem_cons_self _ _)
+    have hv : v ≠ x := fun e => h (e ▸ List.mem_cons_self)
     have hV : x ∉ V := fun m => h (List.mem_cons_of_mem _ m)
     simp only [count]
     rw [← count_upd _ hV, ← count_upd _ hV, upd_comm σ hv true b, upd_comm σ hv false b]
@@ -212,14 +212,14 @@ theorem mem_erase {c : Con} : ∀ {R : List Con} {i : Nat}, c ∈ R.eraseIdx i �
   | d :: R, 0, h => List.mem_cons_of_mem _ h
   | d :: R, i + 1, h => by
     cases List.mem_cons.mp h with
-    | inl e => exact e ▸ List.mem_cons_self _ _
+    | inl e => exact e ▸ List.mem_cons_self
     | inr h => exact List.mem_cons_of_mem _ (mem_erase h)
 
 theorem mem_get {c : Con} : ∀ {R : List Con} {i : Nat}, R[i]? = some c → c ∈ R
   | [], _, h => by simp at h
   | d :: R, 0, h => by
     have : d = c := by simpa using h
-    exact this ▸ List.mem_cons_self _ _
+    exact this ▸ List.mem_cons_self
   | d :: R, i + 1, h => List.mem_cons_of_mem _ (mem_get (i := i) (by simpa using h))
 
 /-- The constraints only have variables of `V`. -/

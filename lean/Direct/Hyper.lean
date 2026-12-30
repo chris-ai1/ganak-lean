@@ -35,8 +35,8 @@ deriving Inhabited
 without constructing quadratic cliques for the large hyperedges. -/
 def bfs (vertices : Nat) (nets : Array Net) (inc : Array (Array Nat)) (start : Nat) :
     Array Nat := Id.run do
-  let mut seen := mkArray vertices false
-  let mut used := mkArray nets.size false
+  let mut seen := Array.replicate vertices false
+  let mut used := Array.replicate nets.size false
   let mut queue := #[]
   for k in [:vertices] do
     let seed := (k+start)%vertices
@@ -58,14 +58,14 @@ def bfs (vertices : Nat) (nets : Array Net) (inc : Array (Array Nat)) (start : N
 def partition (vertices : Nat) (nets : Array Net) (imbalance : Nat := 10) :
     Option Cut := do
   guard (vertices ≥ 2 && !nets.isEmpty)
-  let mut inc := mkArray vertices (#[] : Array Nat)
+  let mut inc := Array.replicate vertices (#[] : Array Nat)
   for i in [:nets.size] do
     for u in nets[i]!.pins do
       guard (u < vertices)
       inc := inc.modify u (·.push i)
   let initial := bfs vertices nets inc 0
   let order := bfs vertices nets inc initial[vertices-1]!
-  let mut touched := mkArray nets.size 0
+  let mut touched := Array.replicate nets.size 0
   let mut cost := 0
   let mut best := 0
   let mut low := 0
@@ -83,7 +83,7 @@ def partition (vertices : Nat) (nets : Array Net) (imbalance : Nat := 10) :
       best := k
       low := cost
   guard (best != 0)
-  let mut side := mkArray vertices false
+  let mut side := Array.replicate vertices false
   for i in [:best] do side := side.set! order[i]! true
   return ⟨side,low,best⟩
 
@@ -103,7 +103,7 @@ def analyze (n : Nat) (rows : Search.Rows) (fuel : Nat)
   let mut squares := 0
   let mut calls := 0
   let mut cuts := 0
-  let mut marks := mkArray (n+1) 0
+  let mut marks := Array.replicate (n+1) 0
   let mut maxLevel := 0
   let mut todo := #[((rows.foldl Array.push #[]),0)]
   for index in [:2^cfg.maxDepth] do
@@ -127,7 +127,7 @@ def analyze (n : Nat) (rows : Search.Rows) (fuel : Nat)
           ids := ids.insert v vs.size
           vs := vs.push v
           cols := cols.push (#[] : Array Nat)
-        let k := ids.findD v 0
+        let k := ids.getD v 0
         cols := cols.modify k (·.push j)
         line := line.push k
       lines := lines.push line

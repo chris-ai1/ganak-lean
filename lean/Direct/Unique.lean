@@ -50,7 +50,7 @@ def tables (v : Nat) (cs : Array Column) (rows : Array (List Int))
       if x.natAbs == v then
         if x > 0 then pos := true else neg := true
       else
-        let a := bits.findD x.natAbs 0
+        let a := bits.getD x.natAbs 0
         sat := sat ||| (if x > 0 then a else mask ^^^ a)
     if !pos then on := on &&& sat
     if !neg then off := off &&& sat
@@ -161,7 +161,7 @@ def pass (s : Result) : Result := Id.run do
   if base > s.left/2 then return s
   let rows := (s.rows.foldl Array.push #[])
   let widths := rows.map List.length
-  let mut gone := mkArray rows.size false
+  let mut gone := Array.replicate rows.size false
   let mut added := #[]
   let mut out := { s with left := s.left-base }
   for (v,ids) in (incidence s.rows).toList do

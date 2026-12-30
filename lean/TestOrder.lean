@@ -5,9 +5,9 @@ open Direct
 /-- Independent min-fill oracle on the adjacency matrix. -/
 def verify (n : Nat) (rows : Search.Rows) : IO Unit := do
   let some e := Order.eliminate n rows 1000000 | throw (IO.userError "declined")
-  let mut edges := mkArray ((n+1)*(n+1)) false
+  let mut edges := Array.replicate ((n+1)*(n+1)) false
   let slot := fun x y => x*(n+1)+y
-  let mut active := mkArray (n+1) false
+  let mut active := Array.replicate (n+1) false
   for r in rows do
     for x in r do
       active := active.set! x.natAbs true

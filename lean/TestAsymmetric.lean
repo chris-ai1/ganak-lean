@@ -39,7 +39,7 @@ def main (args : List String) : IO Unit := do
     [1,2,3].map (fun v => if bits.testBit (v-1) then (v : Int) else -(v : Int)))
   let pool : Rows := triples ++ [[-1,2],[-2,3],[-3,1],[1,2]]
   for mask in [:4096] do
-    let rows := pool.enum.filterMap (fun (i,c) => if mask.testBit i then some c else none)
+    let rows := pool.zipIdx.filterMap (fun (c,i) => if mask.testBit i then some c else none)
     let r := sweep rows budget
     verify 3 rows r.rows s!"subset {mask}"
   let count := arg args 0 128

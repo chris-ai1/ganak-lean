@@ -63,14 +63,14 @@ private def graph (trail : Array Entry) (bad : List Int) : Option Graph := do
       let mut ps := []
       for x in row do
         if x == a.lit then continue
-        let j ← idx.find? (-x)
+        let j ← idx.get? (-x)
         ps := j :: ps
       pred := pred.push (some ps)
     idx := idx.insert a.lit i
   if level != 0 then blocks := group :: blocks
-  let mut cut := mkArray trail.size false
+  let mut cut := Array.replicate trail.size false
   for x in bad do
-    let j ← idx.find? (-x)
+    let j ← idx.get? (-x)
     cut := cut.set! j true
   return ⟨pred,blocks,cut⟩
 
@@ -104,7 +104,7 @@ The sole asserting literal is always kept. Reverse trail order puts the
 highest other decision level second, including after minimization. -/
 private def minimize (trail : Array Entry) (pred : Array (Option (List Nat)))
     (cut : Array Bool) (uip : Nat) : Conflict := Id.run do
-  let mut known := mkArray trail.size false
+  let mut known := Array.replicate trail.size false
   let mut out := []
   let mut jump := 0
   let mut lbd := 0

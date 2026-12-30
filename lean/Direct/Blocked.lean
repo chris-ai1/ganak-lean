@@ -24,8 +24,8 @@ def plan (rows : Rows) (shown : Option (Array Bool)) (fuel : Nat)
   let widths := rs.map List.length
   for j in [:rs.size] do
     for x in rs[j]! do
-      occ := occ.insert x (j :: occ.findD x [])
-  let mut live := mkArray rs.size true
+      occ := occ.insert x (j :: occ.getD x [])
+  let mut live := Array.replicate rs.size true
   let mut dropped := #[]
   for _ in [:min rs.size limit] do
     let before := dropped.size
@@ -38,7 +38,7 @@ def plan (rows : Rows) (shown : Option (Array Bool)) (fuel : Nat)
         if work ≥ fuel then break
         if inProj shown x.natAbs then continue
         let mut blocked := true
-        for other in occ.findD (-x) [] do
+        for other in occ.getD (-x) [] do
           if work ≥ fuel then
             blocked := false
             break

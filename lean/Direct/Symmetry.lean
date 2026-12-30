@@ -29,7 +29,7 @@ def opposite (p : Pair) : Pair := (rev p.1,rev p.2)
 def key (xs : List Nat) := (xs.toArray.qsort (· < ·)).toList
 
 def link (g : Graph) (p q : Pair) : Graph :=
-  (g.insert p (q :: g.findD p [])).insert q (p :: g.findD q [])
+  (g.insert p (q :: g.getD p [])).insert q (p :: g.getD q [])
 
 /-- A complementary pair forbids both all-true and all-false.
 For each bipartition it forbids opposite strict scores of the left
@@ -70,7 +70,7 @@ def cliques (g : Graph) : Array Group := Id.run do
       todo := ps
       members := p :: members
       first := min first p.1
-      let ns := g.findD p []
+      let ns := g.getD p []
       degree := degree+ns.length
       for q in ns do
         if seen.contains q then continue
@@ -91,7 +91,7 @@ directly, including short clauses. An injection on the finite set of
 clauses is onto. A tie fixes the assignment pointwise. -/
 def certify (n : Nat) (f : Formula) (ps : Group) : Option Mirror := do
   let mut move := (List.range (2*n)).toArray
-  let mut coeff := mkArray (2*n) (0 : Int)
+  let mut coeff := Array.replicate (2*n) (0 : Int)
   for (a,b) in ps do
     guard (move[a]! == a && move[b]! == b)
     move := (((move.set! a (rev b)).set! b (rev a)).set! (rev a) b).set! (rev b) a
@@ -133,7 +133,7 @@ def discover (n : Nat) (f : Formula) (groups : Array Group) (budget work : Nat) 
     if let some m := certify n f ps then mirrors := m :: mirrors
   guard (!mirrors.isEmpty)
   mirrors := mirrors.reverse
-  let candidates := mirrors.bind fun m => [m,m.flip]
+  let candidates := mirrors.flatMap fun m => [m,m.flip]
   let mut best := []
   let limit := left/2
   for start in mirrors do
@@ -188,7 +188,7 @@ per pair. Close all binary implications before branching. Each four-row
 is indexed by every literal that could complete its forbidden pattern. -/
 def index (n : Nat) (f : Formula) (plan : Plan) : Index := Id.run do
   let mut force := (List.range (2*n)).toArray.map (fun x => (2 : Nat)^x)
-  let mut forbidden : Array (List Nat) := mkArray (2*n) []
+  let mut forbidden : Array (List Nat) := Array.replicate (2*n) []
   let mut active := 0
   for (xs,_) in f.toList do
     for a in xs do active := active ||| 2^(a/2)

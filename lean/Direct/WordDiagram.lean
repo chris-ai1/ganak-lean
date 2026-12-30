@@ -25,7 +25,7 @@ abbrev M := StateT Arena Option
 def fork (v l h : Nat) : M Nat := do
   if l == h then return l
   let st ← get
-  if let some k := st.unique.find? (v,l,h) then return k
+  if let some k := st.unique.get? (v,l,h) then return k
   let k := st.nodes.size
   guard (k < 400000 && st.left > 0)
   set { st with left := st.left-1, nodes := st.nodes.push ⟨v,l,h⟩,
@@ -53,7 +53,7 @@ partial def combine (op x y : Nat) : M Nat := do
   if a == 0 then return if op == 0 then 0 else b
   if a == 1 && op != 2 then return if op == 0 then b else 1
   let key := (op,a,b)
-  if let some r := (← get).memo.find? key then return r
+  if let some r := (← get).memo.get? key then return r
   let u := (← get).nodes[a]!
   let v := (← get).nodes[b]!
   let k := min u.level v.level
@@ -84,7 +84,7 @@ def evaluate (steps : Array Circuit.Gate) (inputs : Array (List Int)) (output : 
 
 partial def solutions (id : Nat) : M Nat := do
   if id < 2 then return id
-  if let some n := (← get).counts.find? id then return n
+  if let some n := (← get).counts.get? id then return n
   guard ((← get).left > 0)
   modify fun s => { s with left := s.left-1 }
   let node := (← get).nodes[id]!

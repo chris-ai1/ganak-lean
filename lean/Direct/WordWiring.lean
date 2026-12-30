@@ -37,8 +37,8 @@ structure Wires where
 abbrev Links := HashMap Nat (List Link)
 def unpack (n : Nat) (c : Cut) (t : Topology) : Option (Links × CNF) := do
   let idx := indexRows n c.dataRows
-  let mut removed := mkArray c.dataRows.size false
-  let mut privateBits := mkArray (n+1) false
+  let mut removed := Array.replicate c.dataRows.size false
+  let mut privateBits := Array.replicate (n+1) false
   let mut ls : Links := {}
   for g in c.switches do
     guard (t.edges.contains g.id || t.special == some g.id)
@@ -64,12 +64,12 @@ def toggle (xs : IDs) (v : Nat) := if xs.contains v then xs.erase v else v :: xs
 /-- Propose one or two word ports per physical variable. Shared copies
 have the symmetric difference of their two incidence signatures. -/
 def roles (n : Nat) (t : Topology) (ls : Links) : Option (Array IDs) := do
-  let mut incident := mkArray (t.result+1) []
-  let mut sig := mkArray (n+1) []
+  let mut incident := Array.replicate (t.result+1) []
+  let mut sig := Array.replicate (n+1) []
   for (tag,(i,j)) in t.edges.toList do
     incident := incident.modify i (tag :: ·)
     incident := incident.modify j (tag :: ·)
-    for l in ls.findD tag [] do
+    for l in ls.getD tag [] do
       sig := sig.modify l.a (toggle · tag)
       if l.b != 0 then sig := sig.modify l.b (toggle · tag)
   let mut dict : HashMap IDs IDs := {}
@@ -81,10 +81,10 @@ def roles (n : Nat) (t : Topology) (ls : Links) : Option (Array IDs) := do
       let key := (key.toArray.qsort (· < ·)).toList
       if !dict.contains key || i == j then
         dict := dict.insert key (if i == j then [i] else [i,j])
-  let mut role := mkArray (n+1) []
+  let mut role := Array.replicate (n+1) []
   for x in [1:n+1] do
     if !sig[x]!.isEmpty then
-      let group ← dict.find? ((sig[x]!).toArray.qsort (· < ·)).toList
+      let group ← dict.get? ((sig[x]!).toArray.qsort (· < ·)).toList
       role := role.set! x group
   return role
 
@@ -104,19 +104,19 @@ def slotGraph (t : Topology) (ls : Links) (role : Array IDs) :
     for i in role[x]! do
       slots := slots.insert (i,x) labels.size
       labels := labels.push (i,x)
-  let mut adj : Array Row := mkArray labels.size []
+  let mut adj : Array Row := Array.replicate labels.size []
   for (tag,(i,j)) in t.edges.toList do
-    for l in ls.findD tag [] do
+    for l in ls.getD tag [] do
       if l.b == 0 then continue
       let (u,v) ← orient i j l.a l.b role
-      let a ← slots.find? (u,l.a)
-      let b ← slots.find? (v,l.b)
+      let a ← slots.get? (u,l.a)
+      let b ← slots.get? (v,l.b)
       adj := adj.modify a (signed b l.flip :: ·)
       adj := adj.modify b (signed a l.flip :: ·)
   return (labels,adj)
 
 def lanes (adj : CNF) : Option (Array Int × Nat) := do
-  let mut lane := mkArray adj.size (0 : Int)
+  let mut lane := Array.replicate adj.size (0 : Int)
   let mut width : Nat := 0
   for s in [1:adj.size] do
     if lane[s]! != 0 then continue
@@ -142,8 +142,8 @@ def validate (t : Topology) (ls : Links) (role : Array IDs) (tags : Array Int)
   let mut names := ports
   let mut missing := []
   for (tag,(i,j)) in t.edges.toList do
-    let mut seen := mkArray width false
-    for l in ls.findD tag [] do
+    let mut seen := Array.replicate width false
+    for l in ls.getD tag [] do
       let (u,v) ← orient i j l.a l.b role
       let k := tags[l.a]!.natAbs-1
       guard (!seen[k]!)
@@ -160,7 +160,7 @@ def validate (t : Topology) (ls : Links) (role : Array IDs) (tags : Array Int)
     for k in [:width] do
       if !seen[k]! then missing := (i,j,k) :: missing
   for (i,j,k) in missing do guard (names[i]![k]! == names[j]![k]!)
-  for i in t.drivers ++ t.drivers.bind t.args ++ [t.result] do
+  for i in t.drivers ++ t.drivers.flatMap t.args ++ [t.result] do
     guard (!(names[i]!.contains 0))
   return names.map Array.toList
 
@@ -170,8 +170,8 @@ def align (t : Topology) (ls : Links) (role : Array IDs) :
     Option (Array Int × Array Row) := do
   let (labels,adj) ← slotGraph t ls role
   let (lane,width) ← lanes adj
-  let mut names := mkArray (t.result+1) (mkArray width (0 : Int))
-  let mut tags := mkArray role.size (0 : Int)
+  let mut names := Array.replicate (t.result+1) (Array.replicate width (0 : Int))
+  let mut tags := Array.replicate role.size (0 : Int)
   for s in [1:labels.size] do
     let (i,x) := labels[s]!
     let bit := lane[s]!.natAbs
@@ -188,9 +188,9 @@ def wiring (n : Nat) (c : Cut) (t : Topology) : Option Wires := do
   let width := ports[t.result]!.length
   let mut aliases := []
   if let some tag := t.special then
-    aliases := ls.findD tag []
+    aliases := ls.getD tag []
     guard (aliases.length == width)
-    let mut used := mkArray (n+1) false
+    let mut used := Array.replicate (n+1) false
     for l in aliases do
       guard (l.b != 0)
       for x in [l.a,l.b] do

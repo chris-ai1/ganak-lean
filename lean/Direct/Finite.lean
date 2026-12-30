@@ -21,7 +21,7 @@ def layout (n : Nat) (rs : Rows) : Option Layout := do
       excluded := (excluded.insert (-a,-b) ()).insert (-b,-a) ()
     let wide := c.length > 2
     for x in c do
-      let vs := occurs.findD x.natAbs []
+      let vs := occurs.getD x.natAbs []
       occurs := occurs.insert x.natAbs (if wide then index :: vs else vs)
     index := index+1
   let mut g : Layout := {}
@@ -43,9 +43,9 @@ def layout (n : Nat) (rs : Rows) : Option Layout := do
   let mut words : HashMap (List Nat) (Array Nat) := {}
   for v in [1:n+1] do
     if g.cells.contains v then continue
-    let some key := occurs.find? v | continue
+    let some key := occurs.get? v | continue
     let key := if key.isEmpty then [index+v] else key
-    let word := words.findD key #[]
+    let word := words.getD key #[]
     words := words.insert key (word.push v)
   for (_,vs) in words.toList do
     for start in [0:vs.size:6] do
@@ -70,7 +70,7 @@ deriving Inhabited
 
 def forbid (t : Tables) (a b k xs ys : Nat) : Tables := Id.run do
   if xs == 0 || ys == 0 then return t
-  let mut row := t.findD (a,b) (mkArray k 0)
+  let mut row := t.getD (a,b) (Array.replicate k 0)
   for j in [:k] do
     if xs.testBit j then row := row.set! j (row[j]! ||| ys)
   return t.insert (a,b) row
@@ -85,10 +85,10 @@ def liftRows (n : Nat) (rs : Rows) (g : Layout) : Option Problem := do
   for c in rs do
     let mut bad : HashMap Nat Nat := {}
     for x in c do
-      let (a,yes) ← g.cells.find? x.natAbs
+      let (a,yes) ← g.cells.get? x.natAbs
       let m := full w[a]!
       let falsifies := if x > 0 then m ^^^ yes else yes
-      bad := bad.insert a (bad.findD a m &&& falsifies)
+      bad := bad.insert a (bad.getD a m &&& falsifies)
     let parts := bad.toList
     if parts.any (fun p => p.2 == 0) then continue
     match parts with
@@ -109,7 +109,7 @@ def liftRows (n : Nat) (rs : Rows) (g : Layout) : Option Problem := do
         t := link t w h a (full k ^^^ full (j+1)) (full w[a]! ^^^ xs)
         j := j+1
     guard (t.size ≤ 65536)
-  let mut edges := mkArray w.size []
+  let mut edges := Array.replicate w.size []
   let mut colors := w.getD 0 0
   if !w.all (· == colors) then colors := 0
   for ((a,b),row) in t.toList do
@@ -127,7 +127,7 @@ def align (p : Problem) (k : Nat) : Option Problem := do
   guard (k > 0)
   if p.colors > 0 then return p
   let n := p.allowed.size
-  let mut maps : Array (Array Nat) := mkArray n #[]
+  let mut maps : Array (Array Nat) := Array.replicate n #[]
   let mut allowed := p.allowed
   let mut edges := p.edges
   let identity := (Array.range k).map (fun j => 2^j)
@@ -170,7 +170,7 @@ def representatives (m : Array Nat) (choices : Nat) : List (Nat × Nat) := Id.ru
     let mut signature := 0
     for a in [:m.size] do
       if m[a]!.testBit j then signature := signature + 2^a
-    groups := groups.insert signature (j,(groups.findD signature (j,0)).2 + 1)
+    groups := groups.insert signature (j,(groups.getD signature (j,0)).2 + 1)
   return groups.toList.map Prod.snd
 
 structure State where
@@ -183,7 +183,7 @@ deriving Inhabited
 labels. Even with list restrictions the surviving columns can be renamed. -/
 def keyFor (m : Array Nat) (k : Nat) : Array Nat := Id.run do
   if k == 0 then return m
-  let mut cols := mkArray k 0
+  let mut cols := Array.replicate k 0
   for a in [:m.size] do
     for j in [:k] do
       if m[a]!.testBit j then cols := cols.set! j (cols[j]! + 2^a)
@@ -205,7 +205,7 @@ partial def solve (p : Problem) (m : Array Nat) (s : State) : Option (Nat × Sta
   guard (cost ≤ s.fuel)
   let mut st := { s with fuel := s.fuel-cost }
   let key := keyFor m p.colors
-  if let some z := st.cache.find? key then return (z,st)
+  if let some z := st.cache.get? key then return (z,st)
   let mut pick := 0
   let mut best := 65
   let mut active := 0
@@ -223,7 +223,7 @@ partial def solve (p : Problem) (m : Array Nat) (s : State) : Option (Nat × Sta
   st := { st with fuel := st.fuel-links }
   if active == 0 then return (1,st)
   let mut queue := #[pick]
-  let mut component := (mkArray m.size 0).set! pick m[pick]!
+  let mut component := (Array.replicate m.size 0).set! pick m[pick]!
   for j in [:active] do
     if j == queue.size then break
     let a := queue[j]!
@@ -266,7 +266,7 @@ partial def solve (p : Problem) (m : Array Nat) (s : State) : Option (Nat × Sta
           ok := false
           break
         child := child.set! b reduced
-      if ok then children := children.insert child (children.findD child 0 + multiplicity)
+      if ok then children := children.insert child (children.getD child 0 + multiplicity)
     for (child,mult) in children.toList do
       let (z,t) ← solve p child st
       total := total+mult*z
@@ -298,8 +298,8 @@ def pigeonholes (n : Nat) (rs : Rows) : Option Nat := do
   let mut seen : HashMap (Int × Int) Unit := {}
   for c in rs do
     let [a,b] := c | continue
-    let (u,x) ← cells.find? (-a)
-    let (v,y) ← cells.find? (-b)
+    let (u,x) ← cells.get? (-a)
+    let (v,y) ← cells.get? (-b)
     guard (u != v && x == y)
     seen := seen.insert (min a b,max a b) ()
   guard (2*seen.size == k*r*(r-1))

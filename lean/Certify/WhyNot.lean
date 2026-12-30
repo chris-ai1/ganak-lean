@@ -37,7 +37,7 @@ def whyNotReverse (n : Nat) (P : Nat → Bool) (F : Cnf) (nodes : Array Node) (r
   | none => return "the circuit does not have its root node"
   | some (v, _) =>
     if let some x := v.find? fun x => x = 0 || x > n then return s!"the circuit has variable {x}, the CNF only {n}"
-    let seen := v.foldl (fun (a : Array Bool) x => a.setD x true) (mkArray (n + 1) false)
+    let seen := v.foldl (fun (a : Array Bool) x => a.setIfInBounds x true) (Array.replicate (n + 1) false)
     for x in [1:n + 1] do
       if P x && !seen.getD x false then return s!"the circuit does not have variable {x}"
     let mut k := 1

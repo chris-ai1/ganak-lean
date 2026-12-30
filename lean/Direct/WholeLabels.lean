@@ -20,7 +20,7 @@ deriving Inhabited
 
 abbrev Index := Array (List Nat)
 def index (n : Nat) (cs : Scopes) : Index := Id.run do
-  let mut ix := mkArray (n+1) []
+  let mut ix := Array.replicate (n+1) []
   for j in [:cs.size] do
     for v in cs[j]! do ix := ix.set! v (j :: ix[v]!)
   return ix
@@ -29,15 +29,15 @@ def index (n : Nat) (cs : Scopes) : Index := Id.run do
 Reject a partition when its residual constraints cannot identify all variables
 or place two candidates for the same label in the same cell. -/
 def identify (n : Nat) (cs : Scopes) (picked : List Nat) : Option Board := do
-  let mut owner := mkArray (n+1) 0
-  let mut marked := mkArray cs.size false
+  let mut owner := Array.replicate (n+1) 0
+  let mut marked := Array.replicate cs.size false
   let mut size := 0
   for j in picked do
     marked := marked.set! j true
     for v in cs[j]! do owner := owner.set! v size
     size := size + 1
   let ix := index n cs
-  let mut seen := mkArray (n+1) false
+  let mut seen := Array.replicate (n+1) false
   let mut labels := #[]
   for v in [1:n+1] do
     if seen[v]! then continue
@@ -111,7 +111,7 @@ candidate in this scope. Units are imposed as additional singleton scopes
 or as the removal of their candidate, preserving the original partition. -/
 def enumerate (cfg : Config) (b : Board) (p : Family) (forced : HashMap Nat Unit)
     (l : Label) (budget : Nat) : Option (Domain × Nat × Nat) := do
-  let mut masks := mkArray (b.cell.size) 0
+  let mut masks := Array.replicate (b.cell.size) 0
   let mut scopes := l.scopes
   for v in l.vars do
     if forced.contains v then scopes := scopes.push [v]
@@ -156,12 +156,12 @@ def combine (b : Board) (domains : Array Domain) (fuel : Nat) :
         if used &&& m != 0 then continue
         joins := joins+1
         let mask := used ||| m
-        next := next.insert mask (branches true (next.findD mask zero) (product z w))
+        next := next.insert mask (branches true (next.getD mask zero) (product z w))
         guard (next.size ≤ 100000)
     table := next
     peak := max peak table.size
     if table.size == 0 then break
-  let a := table.findD (2^b.cells-1) zero
+  let a := table.getD (2^b.cells-1) zero
   return (a,left,peak,joins)
 
 def count (i : Input) (fuel : Nat) : Option (Answer × String) := do

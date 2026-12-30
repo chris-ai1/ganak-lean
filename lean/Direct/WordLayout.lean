@@ -12,15 +12,15 @@ abbrev Index := Array (List Nat)
 abbrev CNF := Array Row
 
 def indexRows (n : Nat) (rs : CNF) : Index := Id.run do
-  let mut idx := mkArray (n+1) []
+  let mut idx := Array.replicate (n+1) []
   for j in [:rs.size] do
     for x in rs[j]! do idx := idx.modify x.natAbs (j :: ·)
   return idx
 
 /-- Components after removing the designated vertices. -/
 def roots (rs : CNF) (idx : Index) (skip : Array Bool) : Array Nat := Id.run do
-  let mut root := mkArray idx.size 0
-  let mut seen := mkArray rs.size false
+  let mut root := Array.replicate idx.size 0
+  let mut seen := Array.replicate rs.size false
   for x in [1:idx.size] do
     if skip[x]! || root[x]! != 0 then continue
     root := root.set! x x
@@ -47,7 +47,7 @@ structure Switch where
 t ∨ ¬z. Only those extra implications cross the control/data cut. -/
 def switches (n : Nat) (rs : CNF) (idx : Index) : Option (List Switch × CNF) := do
   let mut out := []
-  let mut removed := mkArray rs.size false
+  let mut removed := Array.replicate rs.size false
   for v in [1:n+1] do
     if idx[v]!.length < 4 || idx[v]!.length > 1024 then continue
     let mut base : Row := []
@@ -87,10 +87,10 @@ def separate (n : Nat) (rows : CNF) : Option Cut := do
   let allIdx := indexRows n rows
   let (gs,rs) ← switches n rows allIdx
   let idx := indexRows n rs
-  let root := roots rs idx (mkArray (n+1) false)
-  let mut control := mkArray (n+1) false
+  let root := roots rs idx (Array.replicate (n+1) false)
+  let mut control := Array.replicate (n+1) false
   for g in gs do control := control.set! root[g.id]! true
-  let mut signatures := mkArray (n+1) []
+  let mut signatures := Array.replicate (n+1) []
   let mut direct := []
   for g in gs do
     guard (g.tails.all fun l => !control[root[l.natAbs]!]!)
@@ -110,9 +110,9 @@ def separate (n : Nat) (rows : CNF) : Option Cut := do
   for x in [1:n+1] do
     if allIdx[x]!.isEmpty then free := free+1
     let s := signatures[x]!
-    if s.length ≥ 2 then byScope := byScope.insert s (x :: byScope.findD s [])
+    if s.length ≥ 2 then byScope := byScope.insert s (x :: byScope.getD s [])
   let mut bits : Array IDs := #[]
-  let mut marked := mkArray (n+1) false
+  let mut marked := Array.replicate (n+1) false
   for (_,vs) in byScope.toList do
     if vs.length < 3 || vs.length > 5 then continue
     for x in vs do marked := marked.set! x true
@@ -140,19 +140,19 @@ structure Domains where
   deriving Inhabited
 
 def Domains.unary (d : Domains) (i x : Nat) : Int :=
-  ((d.tables.findD [i] #[])[x]?).getD 0
+  ((d.tables.getD [i] #[])[x]?).getD 0
 
 def Domains.pair (d : Domains) (i j x y : Nat) : Int :=
   let (a,b,u,v) := if i < j then (i,j,x,y) else (j,i,y,x)
-  ((d.tables.findD [a,b] #[])[u+v*d.widths[a]!]?).getD 0
+  ((d.tables.getD [a,b] #[])[u+v*d.widths[a]!]?).getD 0
 
 def tables (n : Nat) (c : Cut) (fuel : Nat) : Option (Domains × Nat) := do
-  let mut label := mkArray (n+1) c.bits.size
+  let mut label := Array.replicate (n+1) c.bits.size
   for i in [:c.bits.size] do
     for x in c.bits[i]! do label := label.set! x i
   let idx := indexRows n c.control
   let root := roots c.control idx (label.map (· != c.bits.size))
-  let mut support := mkArray (n+1) []
+  let mut support := Array.replicate (n+1) []
   for row in c.control do
     let r := row.foldl (fun u l => max u root[l.natAbs]!) 0
     if r != 0 then
@@ -167,22 +167,22 @@ def tables (n : Nat) (c : Cut) (fuel : Nat) : Option (Domains × Nat) := do
     let ks := if r == 0 then (row.map fun l => label[l.natAbs]!).eraseDups else support[r]!
     guard (ks.length ≤ 2 && !ks.isEmpty)
     let key := (ks.toArray.qsort (· < ·)).toList
-    groups := groups.insert key (row :: groups.findD key [])
-  let mut indicators := mkArray (n+1) false
+    groups := groups.insert key (row :: groups.getD key [])
+  let mut indicators := Array.replicate (n+1) false
   for g in c.switches do indicators := indicators.set! g.id true
   let widths := c.bits.map (fun xs => 2^xs.length)
-  let mut legal := mkArray c.bits.size []
+  let mut legal := Array.replicate c.bits.size []
   let mut ts : Tables := {}
   let mut left := fuel
   for size in [1:3] do
     for (ks,rows) in groups.toList do
       if ks.length != size then continue
-      let vs := ks.bind fun k => c.bits[k]!
-      let nodes := ((rows.bind (List.map Int.natAbs)).filter (fun x => root[x]! != 0)).eraseDups
+      let vs := ks.flatMap fun k => c.bits[k]!
+      let nodes := ((rows.flatMap (List.map Int.natAbs)).filter (fun x => root[x]! != 0)).eraseDups
       let points := 2^vs.length
       guard (points ≤ left && nodes.length ≤ 128)
       left := left-points
-      let mut t : Array Int := mkArray points (-1)
+      let mut t : Array Int := Array.replicate points (-1)
       for p in [:points] do
         if let [a,b] := ks then
           if !legal[a]!.contains (p%widths[a]!) || !legal[b]!.contains (p/widths[a]!) then continue
@@ -199,7 +199,7 @@ def tables (n : Nat) (c : Cut) (fuel : Nat) : Option (Domains × Nat) := do
         guard (remains.isEmpty && fixed.size == nodes.length)
         let mut active := 0
         for x in nodes do
-          if indicators[x]! && fixed.find? x == some false then
+          if indicators[x]! && fixed.get? x == some false then
             guard (active == 0)
             active := x
         t := t.set! p active

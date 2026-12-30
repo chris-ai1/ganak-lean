@@ -82,7 +82,7 @@ theorem sum_swap {a b q : Nat} (ha : a < q) (hb : b < q) (g : Nat → Nat) :
     sumOver (fun c => g (swap a b c)) (cols q) = sumOver g (cols q) := by
   rw [← sumOver_map]
   refine sumOver_perm g (perm_of_subset ((cols_fresh q).map fun _ _ _ _ => swap_inj) (cols_fresh q) (fun x m => ?_)
-    (List.length_map _ _))
+    (List.length_map _))
   obtain ⟨y, m, e⟩ := List.mem_map.mp m
   exact e ▸ mem_cols.mpr (swap_lt ha hb (mem_cols.mp m))
 
@@ -98,7 +98,7 @@ theorem hits_swap (a b c : Nat) : ∀ (bs : List Bool) (g : List Nat), hits (swa
     have : (swap a b x == swap a b c) = (x == c) := by
       by_cases e : x = c
       · subst e; rw [beq_self_eq_true, beq_self_eq_true]
-      · rw [(beq_eq_false_iff_ne _ _).mpr e, (beq_eq_false_iff_ne _ _).mpr fun h => e (swap_inj h)]
+      · rw [beq_eq_false_iff_ne.mpr e, beq_eq_false_iff_ne.mpr fun h => e (swap_inj h)]
     simp only [List.map, hits, this, hits_swap a b c bs g]
 
 theorem ways_swap {a b q : Nat} (ha : a < q) (hb : b < q) : ∀ (ss : List Step) (g : List Nat),
@@ -125,7 +125,7 @@ theorem canon_ok {q : Nat} : ∀ (n m : Nat) (g : List Nat), (∀ x ∈ g, x < q
   | 0, m, g, _ => ⟨id, fun _ _ => rfl, fun _ h => h, fun _ h => by rw [List.map_id], by rw [List.map_id]; cases g <;> rfl⟩
   | n + 1, m, [], _ => ⟨id, fun _ _ => rfl, fun _ h => h, fun _ h => by rw [List.map_id], rfl⟩
   | n + 1, m, c :: r, hg => by
-    have hc := hg c (List.mem_cons_self _ _)
+    have hc := hg c (List.mem_cons_self)
     have hr : ∀ x ∈ r, x < q := fun x m => hg x (List.mem_cons_of_mem _ m)
     unfold canon
     split
@@ -169,7 +169,7 @@ def dec (q : Nat) : Nat → Nat → List Nat
 theorem dec_enc {q : Nat} : ∀ {l : List Nat}, (∀ x ∈ l, x < q) → dec q l.length (enc q l) = l
   | [], _ => rfl
   | c :: l, h => by
-    have hc := h c (List.mem_cons_self _ _)
+    have hc := h c (List.mem_cons_self)
     show (c + q * enc q l) % q :: dec q l.length ((c + q * enc q l) / q) = _
     rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hc, Nat.add_mul_div_left _ _ (Nat.lt_of_le_of_lt (Nat.zero_le _) hc),
       Nat.div_eq_of_lt hc, Nat.zero_add, dec_enc fun x m => h x (List.mem_cons_of_mem _ m)]
@@ -219,7 +219,7 @@ theorem pick_mem {α : Type} {x : α} : ∀ {bs : List Bool} {l : List α}, x �
     | false => exact List.mem_cons_of_mem _ (pick_mem (bs := bs) h)
     | true =>
       cases List.mem_cons.mp h with
-      | inl e => exact e ▸ List.mem_cons_self _ _
+      | inl e => exact e ▸ List.mem_cons_self
       | inr h => exact List.mem_cons_of_mem _ (pick_mem h)
 
 theorem branch_sum {q : Nat} {s : Step} {ss : List Step} {g : List Nat} (hg : ∀ x ∈ g, x < q) (hl : s.keep.length = g.length + 1)
@@ -236,7 +236,7 @@ theorem branch_sum {q : Nat} {s : Step} {ss : List Step} {g : List Nat} (hg : �
     · omega
     · have lt : ∀ x ∈ pick s.keep (c :: g), x < q := fun x mx => by
         cases List.mem_cons.mp (pick_mem mx) with
-        | inl e => exact e ▸ hc c (List.mem_cons_self _ _)
+        | inl e => exact e ▸ hc c (List.mem_cons_self)
         | inr mx => exact hg x mx
       obtain ⟨π, _, h2, h3, h4⟩ := canon_ok (q := q) (pick s.keep (c :: g)).length 0 (pick s.keep (c :: g)) lt
       have len : (canon (pick s.keep (c :: g)).length 0 (pick s.keep (c :: g))).length = size s.keep := by
@@ -333,7 +333,7 @@ theorem rels_ok {no : Array Nat} {q : Nat} {e : List Nat} {c : Nat} (hc : c < q)
     split at h
     · rename_i b bs' h1 h2
       cases h
-      have r := rel_ok h1 (hp p (List.mem_cons_self _ _)) hc
+      have r := rel_ok h1 (hp p (List.mem_cons_self)) hc
       have ih := rels_ok hc h2 fun x m => hp x (List.mem_cons_of_mem _ m)
       simp only [List.map, hits, Bool.or_eq_true, ih, List.mem_cons, exists_eq_or_imp, ← r]
       exact Iff.rfl
@@ -360,14 +360,14 @@ theorem sum_index (g : Nat → Nat) : ∀ e : List Nat, sumOver g e = sumOver (f
 
 theorem getD_mem : ∀ {e : List Nat} {c : Nat}, c < e.length → e.getD c 0 ∈ e
   | [], _, h => absurd h (Nat.not_lt_zero _)
-  | x :: e, 0, _ => List.mem_cons_self x e
+  | x :: e, 0, _ => List.mem_cons_self
   | x :: e, _ + 1, h => List.mem_cons_of_mem x (getD_mem (e := e) (Nat.lt_of_succ_lt_succ h))
 
 theorem steps_ok {no : Array Nat} {f : Assign → Bool} {q : Nat} (F : Facts no f) : ∀ {L : List (List Nat)}
     {P : List (List Nat × Nat)} {ss : List Step} {dead : Nat} {σ : Assign}, steps no q (P.map (·.1)) L = some ss →
-    Fresh L.join → (∀ d ∈ L, Group no f d ∧ d.length = q) → (∀ p ∈ P, p.2 < q ∧ p.1.length = q) →
-    Inv no f σ dead L.join L → (∀ d ∈ L, ∀ v ∈ d, dead.testBit v = true ↔ ∃ p ∈ P, Not2 no (p.1.getD p.2 0) v) →
-    count L.join f σ = ways q ss (P.map (·.2))
+    Fresh L.flatten → (∀ d ∈ L, Group no f d ∧ d.length = q) → (∀ p ∈ P, p.2 < q ∧ p.1.length = q) →
+    Inv no f σ dead L.flatten L → (∀ d ∈ L, ∀ v ∈ d, dead.testBit v = true ↔ ∃ p ∈ P, Not2 no (p.1.getD p.2 0) v) →
+    count L.flatten f σ = ways q ss (P.map (·.2))
   | [], P, ss, dead, σ, hs, _, _, _, h, _ => by
     cases hs
     have : f σ = true := h.enough σ (fun _ _ => rfl) (fun _ m => nomatch m) (fun _ m => nomatch m) (fun _ m => nomatch m)
@@ -379,11 +379,11 @@ theorem steps_ok {no : Array Nat} {f : Assign → Bool} {q : Nat} (F : Facts no 
     split at hs
     · rename_i near ss' h1 h2
       cases hs
-      have hf : Fresh (e ++ L.join) := hf
+      have hf : Fresh (e ++ L.flatten) := hf
       obtain ⟨fe, fr, disj⟩ := fresh_append hf
-      obtain ⟨g, le⟩ := hg e (List.mem_cons_self _ _)
-      have h : Inv no f σ dead (e ++ L.join) (e :: L) := h
-      show count (e ++ L.join) f σ = _
+      obtain ⟨g, le⟩ := hg e (List.mem_cons_self)
+      have h : Inv no f σ dead (e ++ L.flatten) (e :: L) := h
+      show count (e ++ L.flatten) f σ = _
       rw [count_only disj fe (fun τ _ t => g.one τ t) fun τ _ t a ma b mb ta tb => by
         by_cases ab : a = b
         · exact ab
@@ -393,7 +393,7 @@ theorem steps_ok {no : Array Nat} {f : Assign → Bool} {q : Nat} (F : Facts no 
       refine sumOver_congr fun c mc => ?_
       have hc : c < q := mem_cols.mp mc
       have me : e.getD c 0 ∈ e := getD_mem (le ▸ hc)
-      have hh := (rels_ok hc h1 fun p m => (hP p m).1).trans (hd e (List.mem_cons_self _ _) _ me).symm
+      have hh := (rels_ok hc h1 fun p m => (hP p m).1).trans (hd e (List.mem_cons_self) _ me).symm
       dsimp only
       cases live : dead.testBit (e.getD c 0) with
       | true =>
@@ -422,7 +422,7 @@ theorem steps_ok {no : Array Nat} {f : Assign → Bool} {q : Nat} (F : Facts no 
           | inl x =>
             obtain ⟨p, m, n⟩ := x
             exact ⟨p, List.mem_filter.mpr ⟨List.mem_cons_of_mem _ m, keep p (List.mem_cons_of_mem _ m) n⟩, n⟩
-          | inr n => exact ⟨(e, c), List.mem_filter.mpr ⟨List.mem_cons_self _ _, keep _ (List.mem_cons_self _ _) n⟩, n⟩
+          | inr n => exact ⟨(e, c), List.mem_filter.mpr ⟨List.mem_cons_self, keep _ (List.mem_cons_self) n⟩, n⟩
         · intro ⟨p, m, n⟩
           cases List.mem_cons.mp (List.mem_filter.mp m).1 with
           | inl x => subst x; exact .inr n

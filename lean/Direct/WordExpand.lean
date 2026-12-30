@@ -32,9 +32,9 @@ def folded (rs : CNF) (ids : IDs) (v : Nat) : Option (Row × Row) := do
 of coordinates, used only for the unweighted full-model route. -/
 def expand (n : Nat) (rs : CNF) : CNF := Id.run do
   let idx := indexRows n rs
-  let mut removed := mkArray rs.size false
+  let mut removed := Array.replicate rs.size false
   let mut fresh : CNF := #[]
-  let mut invert := mkArray (n+1) false
+  let mut invert := Array.replicate (n+1) false
   for v in [1:n+1] do
     let ids := idx[v]!
     if ids.length < 4 || ids.length > 1024 then continue

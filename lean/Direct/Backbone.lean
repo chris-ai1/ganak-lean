@@ -38,7 +38,7 @@ def run (n : Nat) (rows : Rows) (fuel : Nat) : Option Preprocess.Result := do
   for _ in [:min n 1024] do
     let v :: rest := pending | break
     pending := rest
-    let b := model.findD v false
+    let b := model.getD v false
     let x := if b then (v : Int) else -(v : Int)
     let quota := min 250000 left
     if quota < 7*size then break
@@ -50,7 +50,7 @@ def run (n : Nat) (rows : Rows) (fuel : Nat) : Option Preprocess.Result := do
     match answer with
     | none => units := [x] :: units
     | some witness =>
-      pending := pending.filter fun w => model.findD w false == witness.findD w false
+      pending := pending.filter fun w => model.getD w false == witness.getD w false
   return ⟨units ++ rows,fuel-left,{units := units.length,probes}⟩
 
 end Direct.Backbone

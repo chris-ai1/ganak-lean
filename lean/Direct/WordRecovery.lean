@@ -12,8 +12,8 @@ candidate rank bits must also occur in guarded pair comparisons. -/
 def candidates (n : Nat) (rows : CNF) : Option (IDs × Array Bool) := do
   let (gs,rs) ← switches n rows (indexRows n rows)
   let idx := indexRows n rs
-  let mut hits := mkArray (n+1) 0
-  let mut bits := mkArray (n+1) false
+  let mut hits := Array.replicate (n+1) 0
+  let mut bits := Array.replicate (n+1) false
   for g in gs do
     if g.base.length == 2 then
       for z in g.tails do
@@ -46,7 +46,7 @@ def restore (n : Nat) (rows : CNF) (fuel : Nat) : Option (Cut × Nat) := do
     let mut expanded := rows.set! j (-t :: base)
     for x in base do expanded := expanded.push [-x,t]
     for v in target do
-      let value ← fixed.find? v
+      let value ← fixed.get? v
       expanded := expanded.push [signed v (!value),t]
     return (← separate (n+1) expanded,s.fuel)
   none
@@ -55,7 +55,7 @@ def restore (n : Nat) (rows : CNF) (fuel : Nat) : Option (Cut × Nat) := do
 proposal extends the label, and all its points are checked as usual. -/
 def highBits (n : Nat) (c : Cut) : Cut := Id.run do
   let idx := indexRows n c.control
-  let mut known := mkArray (n+1) false
+  let mut known := Array.replicate (n+1) false
   for group in c.bits do
     for v in group do known := known.set! v true
   for g in c.switches do known := known.set! g.id true
@@ -79,7 +79,7 @@ of a driver. Pin it only if the opposite polarity forbids every code of
 some other label. This includes rank one for a driver with an operand. -/
 def forcedAux (n : Nat) (c : Cut) (fuel : Nat) : Option (Cut × Nat) := do
   let idx := indexRows n c.control
-  let mut mark := mkArray (n+1) false
+  let mut mark := Array.replicate (n+1) false
   for xs in c.bits do
     for x in xs do mark := mark.set! x true
   for g in c.switches do mark := mark.set! g.id true
@@ -101,7 +101,7 @@ def forcedAux (n : Nat) (c : Cut) (fuel : Nat) : Option (Cut × Nat) := do
       let constraints := (idx[ys.headD 0]!).map fun j => c.control[j]!
       let mut covered := true
       for p in [:2^ys.length] do
-        let assignment := forced ++ (ys.enum.map fun (k,x) => signed x (!p.testBit k))
+        let assignment := forced ++ (ys.zipIdx.map fun (x,k) => signed x (!p.testBit k))
         if !constraints.any (fun row => row.all fun x => assignment.contains (-x)) then
           covered := false
           break

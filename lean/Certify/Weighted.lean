@@ -48,7 +48,7 @@ theorem wcount_irrel {f : Assign → Bool} {U : List Nat} (h : DepOn f U) :
     ∀ (V : List Nat) (σ τ : Assign), (∀ v ∈ U, v ∉ V → σ v = τ v) → wcount w V f σ = wcount w V f τ
   | [], σ, τ, e => by
     simp only [wcount]
-    rw [h σ τ (fun v hv => e v hv (List.not_mem_nil v))]
+    rw [h σ τ (fun v hv => e v hv (List.not_mem_nil))]
   | x :: V, σ, τ, e => by
     simp only [wcount]
     have step : ∀ b, wcount w V f (upd σ x b) = wcount w V f (upd τ x b) := fun b =>
@@ -90,7 +90,7 @@ theorem wcount_guard {f g : Assign → Bool} {V : List Nat} (hf : DepOn f V) : �
     simp only [wcount]
     cases hf : f σ <;> cases hg : g σ <;> simp [ofBool]
   | x :: W, σ, hd => by
-    have hx : x ∉ V := hd x (List.mem_cons_self _ _)
+    have hx : x ∉ V := hd x (List.mem_cons_self)
     have hW : ∀ y ∈ W, y ∉ V := fun y hy => hd y (List.mem_cons_of_mem _ hy)
     simp only [wcount]
     rw [wcount_guard hf W _ hW, wcount_guard hf W _ hW, hf.upd hx, hf.upd hx]
@@ -115,7 +115,7 @@ theorem wcount_congr {w' : Weights} {f : Assign → Bool} : ∀ {V : List Nat} {
     wcount w V f σ = wcount w' V f σ
   | [], _, _ => rfl
   | v :: V, σ, h => by
-    simp only [wcount, h v (List.mem_cons_self _ _), wcount_congr fun x hx => h x (List.mem_cons_of_mem _ hx)]
+    simp only [wcount, h v (List.mem_cons_self), wcount_congr fun x hx => h x (List.mem_cons_of_mem _ hx)]
 
 theorem wcount_zero {f : Assign → Bool} : ∀ {V : List Nat} {σ : Assign}, count V f σ = 0 → wcount w V f σ = zero
   | [], σ, h => by
@@ -172,12 +172,12 @@ theorem weighItem_ok (h : ValsOk w P T infos vals) {x : Item} {p : Info} (e : ch
     cases e
     cases hp : P v <;>
       simp [List.filter, hp, wcount, ofBool, dropItem, Item.eval, weighItem, mul_comm _ one, one_mul]
-  | node i => obtain ⟨s, hs, rfl⟩ := Option.map_eq_some'.mp e; exact h.val i s hs σ
+  | node i => obtain ⟨s, hs, rfl⟩ := Option.map_eq_some_iff.mp e; exact h.val i s hs σ
 
 theorem weighArc_ok (h : InfosOk P S T infos) (hw : ValsOk w P T infos vals) : ∀ {a : Arc} {vs ws : List (List Nat)} {c d : Nat}
-    {f g : Assign → Bool} {k : Gauss}, Projects P f g vs.join c → (∀ σ, wcount w (vs.join.filter P) g σ = k) →
-      gather P infos a vs c = some (ws, d) → Distinct ws.join →
-      ∀ σ, wcount w (ws.join.filter P) (fun σ => g σ && Arc.eval T σ (dropArc P a)) σ = weighArc w P vals a k
+    {f g : Assign → Bool} {k : Gauss}, Projects P f g vs.flatten c → (∀ σ, wcount w (vs.flatten.filter P) g σ = k) →
+      gather P infos a vs c = some (ws, d) → Distinct ws.flatten →
+      ∀ σ, wcount w (ws.flatten.filter P) (fun σ => g σ && Arc.eval T σ (dropArc P a)) σ = weighArc w P vals a k
   | [], _, _, _, _, f, g, _, _, hk, e, _ => by
     cases e
     have h2 : (fun σ => g σ && Arc.eval T σ (dropArc P [])) = g := by funext σ; simp [Arc.eval, dropArc]
@@ -189,7 +189,7 @@ theorem weighArc_ok (h : InfosOk P S T infos) (hw : ValsOk w P T infos vals) : �
       have dis := (gather_distinct e hd).disjoint
       have ok := checkItem_ok h hx
       have := weighArc_ok h hw (vs := v :: vs) (k := weighItem w P vals x * k) (ok.and hf dis) (fun σ => by
-        show wcount w ((v ++ vs.join).filter P) _ σ = _
+        show wcount w ((v ++ vs.flatten).filter P) _ σ = _
         rw [List.filter_append, wcount_and hf.cnt.dep _ _ σ ok.cnt.dep
           (fun y hy hy' => dis y (List.mem_filter.mp hy').1 (List.mem_filter.mp hy).1)
           (fun y hy hy' => dis y (List.mem_filter.mp hy).1 (List.mem_filter.mp hy').1), hk σ, weighItem_ok hw hx σ]) e hd
@@ -254,7 +254,7 @@ theorem checkNode_weight (h : InfosOk P S T infos) (hw : ValsOk w P T infos vals
     · cases e
 
 theorem getD_push {α} (a : Array α) (x d : α) (i : Nat) : (a.push x).getD i d = if i = a.size then x else a.getD i d := by
-  simp only [Array.getD_eq_get?, Array.get?_push]
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_push]
   split <;> rfl
 
 theorem weighNodes_ok : ∀ {ns : List Node} {S T : Sem} {infos r : Array Stored} {vals : Array Gauss}, InfosOk P S T infos →
@@ -271,7 +271,7 @@ theorem weighNodes_ok : ∀ {ns : List Node} {S T : Sem} {infos r : Array Stored
         (T := T.set infos.size fun σ => Node.eval T σ (dropNode P n)) (vals := vals.push (weighNode w P vals n)) ok ?_ e
       · rw [Array.size_push] at this; exact this
       · refine ⟨by rw [Array.size_push, Array.size_push, hw.size], fun i q hq σ => ?_⟩
-        rw [Array.get?_push] at hq
+        rw [Array.getElem?_push] at hq
         rw [getD_push, hw.size]
         by_cases hi : i = infos.size
         · rw [if_pos hi] at hq
@@ -295,7 +295,7 @@ theorem checkReverse_weight {n F ns root c} (h : checkReverse n P F ns root = so
     · rename_i v d hr
       split at h
       · rename_i hc
-        obtain ⟨s, hs, hsi⟩ := Option.map_eq_some'.mp hr
+        obtain ⟨s, hs, hsi⟩ := Option.map_eq_some_iff.mp hr
         have none : ∀ i (p : Stored), (#[] : Array Stored)[i]? = some p → False := fun i p e =>
           absurd (lt_of_get e) (Nat.not_lt_zero i)
         have := (weighNodes_ok (w := w) (P := P) (S := fun _ _ => false) (T := fun _ _ => false) (infos := #[]) (vals := #[])
@@ -312,7 +312,7 @@ theorem wcount_upd {w : Weights} {f : Assign → Bool} {x : Nat} {b : Bool} : �
     wcount w V f (upd σ x b) = wcount w V (fun ρ => f (upd ρ x b)) σ
   | [], _, _ => rfl
   | v :: V, σ, h => by
-    have hv : x ≠ v := fun e => h (e ▸ List.mem_cons_self _ _)
+    have hv : x ≠ v := fun e => h (e ▸ List.mem_cons_self)
     have hV : x ∉ V := fun m => h (List.mem_cons_of_mem _ m)
     simp only [wcount, upd_comm σ hv, wcount_upd hV]
 

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: MIT
 import Direct.Search
-import Lean.Data.HashMap
 import Lean.Data.RBMap
 
 /- Exact, bounded LRU component memoization. Each instance belongs to a
@@ -65,7 +64,7 @@ structure Entry where
 structure State where
   maxEntries : Nat := 100000
   maxBytes : Nat := 67108864
-  table : Lean.HashMap Key Entry := {}
+  table : Std.HashMap Key Entry := {}
   ages : Lean.RBMap Nat Key compare := {}
   clock : Nat := 0
   bytes : Nat := 0
@@ -80,7 +79,7 @@ def cost (k : Key) (a : Search.Counts) : Nat :=
     a.mass.re.natAbs.log2 + a.mass.im.natAbs.log2 + 31)/8
 
 def lookupKey (s : State) (k : Key) : Option Search.Counts × State := Id.run do
-  let some e := s.table.find? k | return (none,{ s with misses := s.misses+1 })
+  let some e := s.table.get? k | return (none,{ s with misses := s.misses+1 })
   let stamp := s.clock+1
   let ages := (s.ages.erase e.stamp).insert stamp k
   let t := s.table.insert k { e with stamp }
@@ -93,12 +92,12 @@ def insertKey (s : State) (k : Key) (answer : Search.Counts) (node : Nat := 0) :
     State := Id.run do
   let bytes := cost k answer
   let mut t := s
-  if let some old := t.table.find? k then t := remove t k old
+  if let some old := t.table.get? k then t := remove t k old
   if bytes > t.maxBytes || t.maxEntries == 0 then return t
   for _ in [:t.table.size] do
     if t.table.size < t.maxEntries && t.bytes+bytes ≤ t.maxBytes then break
     let some (_,old) := t.ages.min | return t
-    let some e := t.table.find? old | return t
+    let some e := t.table.get? old | return t
     t := { (remove t old e) with evictions := t.evictions+1 }
   let stamp := t.clock+1
   let entry : Entry := { answer, stamp, bytes, node }

@@ -35,21 +35,21 @@ structure Layers where
   best : Nat
 
 def scanLayers (raw : Raw) (n m q : Nat) : Option Layers := do
-  let mut owner := mkArray n m
-  let mut degree := mkArray m 0
+  let mut owner := Array.replicate n m
+  let mut degree := Array.replicate m 0
   for i in [:m] do
     let c := raw.covers[i]!
     degree := degree.set! i raw.adj[c[0]!]!.size
     for x in c do
       guard (owner[x]! == m && raw.adj[x]!.size == degree[i]!)
       owner := owner.set! x i
-  let mut seen := mkArray n false
+  let mut seen := Array.replicate n false
   let mut copies := #[]
   let mut unknown := #[]
   let mut best := 0
-  let mut eligible := mkArray m 0
-  let mut known := mkArray m 0
-  let mut pattern := mkArray m 0
+  let mut eligible := Array.replicate m 0
+  let mut known := Array.replicate m 0
+  let mut pattern := Array.replicate m 0
   for v in [:n] do
     if seen[v]! then continue
     let mut comp := #[v]
@@ -61,7 +61,7 @@ def scanLayers (raw : Raw) (n m q : Nat) : Option Layers := do
           seen := seen.set! u true
           comp := comp.push u
     guard (comp.size == m)
-    let mut names := mkArray m n
+    let mut names := Array.replicate m n
     let mut missing := #[]
     for x in comp do
       let i := owner[x]!
@@ -97,7 +97,7 @@ def layers (raw : Raw) : Trial Problem := do
     for j in [:i] do
       if raw.edge ref[i]! ref[j]! then g := g.connect i j
   let mut p : Problem := ⟨g,q,eligible,#[],false,"layers"⟩
-  let all := mkArray m (full m)
+  let all := Array.replicate m (full m)
   for a in [:q] do
     let fit ← OptionT.mk (align raw.toGraph degree all g.edges unknown[a]! copies[a]! 0)
     for i in [:m] do p := pin raw p i a fit[i]!

@@ -261,7 +261,7 @@ theorem Apart.filter {α : Type} {pos : α → List Nat} (p : α → Bool) :
 theorem Apart.append {α : Type} {pos : α → List Nat} : ∀ {l m : List α}, Apart pos l → Apart pos m →
     (∀ c ∈ l, ∀ d ∈ m, ∀ q ∈ pos c, q ∉ pos d) → Apart pos (l ++ m)
   | [], _, _, h, _ => h
-  | c :: l, m, h, h', x => ⟨fun d hd => (List.mem_append.mp hd).elim (h.1 d) (x c (List.mem_cons_self _ _) d),
+  | c :: l, m, h, h', x => ⟨fun d hd => (List.mem_append.mp hd).elim (h.1 d) (x c (List.mem_cons_self) d),
       Apart.append h.2 h' fun c hc => x c (List.mem_cons_of_mem _ hc)⟩
 
 theorem Apart.left {α : Type} {pos : α → List Nat} : ∀ {l m : List α}, Apart pos (l ++ m) → Apart pos l
@@ -296,12 +296,14 @@ section fold
 variable {α : Type} {pos : α → List Nat} {F : Nat → α → Nat}
   (loc : ∀ k c q, q ∉ pos c → (F k c).testBit q = k.testBit q)
 
+include loc in
 theorem fold_other : ∀ (l : List α) (k q : Nat), (∀ c ∈ l, q ∉ pos c) → (l.foldl F k).testBit q = k.testBit q
   | [], _, _, _ => rfl
   | c :: l, k, q, h => by
     rw [List.foldl_cons, fold_other l _ q fun d hd => h d (List.mem_cons_of_mem _ hd),
-      loc k c q (h c (List.mem_cons_self _ _))]
+      loc k c q (h c (List.mem_cons_self))]
 
+include loc in
 /-- Among updates of different places, each one acts as if it were alone. -/
 theorem fold_agree (cong : ∀ c k k', Agree (pos c) k k' → Agree (pos c) (F k c) (F k' c)) :
     ∀ {l : List α} (k : Nat), Apart pos l → ∀ c ∈ l, Agree (pos c) (l.foldl F k) (F k c)
@@ -415,7 +417,6 @@ theorem form_keep {x : Nat} {f : Nat × Form} (h : last x f = false) (b : Bool) 
   simp only [h, if_false, parity_set, Bool.false_eq_true]
   split
   · rename_i e; simp only [Nat.testBit_xor, testBit_bit, e]; simp
-    cases k.testBit f.1 <;> cases parity σ (without x f.2.vars) <;> cases f.2.flip <;> rfl
   · rename_i e
     have e : (b && odd x f.2.vars) = false := by simpa using e
     rw [e]; simp
@@ -526,7 +527,7 @@ theorem mixed_loc (x : Nat) (b : Bool) (k : Nat) (c : SCon) (q : Nat) (h : q ∉
 
 theorem val_agree {c : SCon} {k k' : Nat} (h : Agree c.places k k') (σ : Assign) : c.val k σ = c.val k' σ := by
   unfold SCon.val
-  rw [h c.sat (List.mem_cons_self _ _)]
+  rw [h c.sat (List.mem_cons_self)]
   congr 2
   have : ∀ fs : List (Nat × Form), (∀ f ∈ fs, k.testBit f.1 = k'.testBit f.1) →
       fs.any (formVal k σ) = fs.any (formVal k' σ) := fun fs => by
@@ -536,7 +537,7 @@ theorem val_agree {c : SCon} {k k' : Nat} (h : Agree c.places k k') (σ : Assign
       intro h
       rw [List.any_cons, List.any_cons, ih fun g hg => h g (List.mem_cons_of_mem _ hg)]
       unfold formVal
-      rw [h f (List.mem_cons_self _ _)]
+      rw [h f (List.mem_cons_self)]
   exact this _ fun f hf => h f.1 (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨f, hf, rfl⟩))
 
 theorem plain_ok {c : SCon} (hp : c.forms = []) (x : Nat) (b : Bool) (k : Nat) (σ : Assign) :
@@ -545,7 +546,7 @@ theorem plain_ok {c : SCon} (hp : c.forms = []) (x : Nat) (b : Bool) (k : Nat) (
   rw [lits_set, hit_bits]
   show ((k.testBit c.sat || (c.hit x b && decide (c.sat = c.sat))) || _) = _
   unfold SCon.drop SCon.hit
-  simp only [hp, List.filter_nil, List.map_nil, List.any_nil, Bool.or_false, decide_True, Bool.and_true,
+  simp only [hp, List.filter_nil, List.map_nil, List.any_nil, Bool.or_false, decide_true, Bool.and_true,
     Bool.or_assoc]
 
 def sem (cs : List SCon) (k : Nat) (σ : Assign) : Bool := cs.all (·.val k σ)
@@ -573,14 +574,14 @@ theorem sem_fold {F : Nat → SCon → Nat} {g : SCon → SCon} (loc : ∀ k c q
   | c :: cs, k, h, ok => by
     show ((g c).val (cs.foldl F (F k c)) σ && sem (cs.map g) (cs.foldl F (F k c)) σ) = (c.val k τ && sem cs k τ)
     rw [sem_fold loc sub (F k c) h.2 fun d hd => ok d (List.mem_cons_of_mem _ hd),
-      ← ok c (List.mem_cons_self _ _) k]
+      ← ok c (List.mem_cons_self) k]
     congr 1
     · exact val_agree (fun q hq => fold_other loc cs _ q fun d hd => h.1 d hd q (sub c q hq)) σ
     · exact sem_agree fun d hd q hq => loc k c q fun m => h.1 d hd q m hq
 
 theorem drop_places (x : Nat) (c : SCon) : ∀ q ∈ (c.drop x).places, q ∈ c.places := fun q hq => by
   cases List.mem_cons.mp hq with
-  | inl e => exact e ▸ List.mem_cons_self _ _
+  | inl e => exact e ▸ List.mem_cons_self
   | inr h =>
     obtain ⟨g, hg, rfl⟩ := List.mem_map.mp h
     obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hg
@@ -671,7 +672,7 @@ theorem close_yes {A B : List SCon} (ha : Apart SCon.places (A ++ B)) {k M : Nat
       cases e : M.testBit q
       · simp
       · obtain ⟨d, hd, hd', rfl⟩ := bits.mp e
-        rw [ha.same hd hc (List.mem_cons_self _ _) hq, h'] at hd'
+        rw [ha.same hd hc (List.mem_cons_self) hq, h'] at hd'
         cases hd') σ
   apply Bool.eq_iff_iff.mpr
   simp only [sem_iff, List.mem_append, List.mem_filter, Bool.not_eq_true']
@@ -752,9 +753,9 @@ theorem slide_places {s : Nat} {c : SCon} (h : ∀ q ∈ c.places, s ≤ q) :
     ∀ q ∈ (c.slide s).places, q + s ∈ c.places := fun q hq => by
   cases List.mem_cons.mp hq with
   | inl e =>
-    have := h c.sat (List.mem_cons_self _ _)
+    have := h c.sat (List.mem_cons_self)
     rw [show q + s = c.sat from by rw [e]; exact Nat.sub_add_cancel this]
-    exact List.mem_cons_self _ _
+    exact List.mem_cons_self
   | inr hq =>
     obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hq
     obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hg
@@ -767,7 +768,7 @@ theorem slide_val {s : Nat} {c : SCon} (h : ∀ q ∈ c.places, s ≤ q) (k : Na
     rw [Nat.testBit_shiftRight, Nat.add_comm, Nat.sub_add_cancel (h q hq)]
   unfold SCon.val SCon.slide
   simp only
-  rw [bits c.sat (List.mem_cons_self _ _)]
+  rw [bits c.sat (List.mem_cons_self)]
   congr 2
   have : ∀ fs : List (Nat × Form), (∀ f ∈ fs, f.1 ∈ c.places) →
       (fs.map fun f => (f.1 - s, f.2)).any (formVal (k >>> s) σ) = fs.any (formVal k σ) := fun fs => by
@@ -777,7 +778,7 @@ theorem slide_val {s : Nat} {c : SCon} (h : ∀ q ∈ c.places, s ≤ q) (k : Na
       intro g
       rw [List.map_cons, List.any_cons, List.any_cons, ih fun e he => g e (List.mem_cons_of_mem _ he)]
       unfold formVal
-      rw [bits f.1 (g f (List.mem_cons_self _ _))]
+      rw [bits f.1 (g f (List.mem_cons_self))]
   exact this _ fun f hf => List.mem_cons_of_mem _ (List.mem_map.mpr ⟨f, hf, rfl⟩)
 
 theorem slide_sem {s : Nat} {cs : List SCon} (h : ∀ c ∈ cs, ∀ q ∈ c.places, s ≤ q) (k : Nat) (σ : Assign) :
@@ -795,7 +796,7 @@ theorem Apart.slide {α : Type} {pos : α → List Nat} {g : α → α} {s : Nat
   | [], _, _ => trivial
   | c :: l, sub, h => ⟨fun d hd q hq hq' => by
       obtain ⟨e, he, rfl⟩ := List.mem_map.mp hd
-      exact h.1 e he (q + s) (sub c (List.mem_cons_self _ _) q hq) (sub e (List.mem_cons_of_mem _ he) q hq'),
+      exact h.1 e he (q + s) (sub c (List.mem_cons_self) q hq) (sub e (List.mem_cons_of_mem _ he) q hq'),
       Apart.slide (fun d hd => sub d (List.mem_cons_of_mem _ hd)) h.2⟩
 
 theorem Inv.slide {A B : List SCon} {s : Nat} (h : Inv A B) (le : ∀ c ∈ A ++ B, ∀ q ∈ c.places, s ≤ q) :
@@ -815,7 +816,7 @@ theorem Inv.slide {A B : List SCon} {s : Nat} (h : Inv A B) (le : ∀ c ∈ A ++
     · obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hf
       refine (h.good d hd).own g hg ?_
       have e : d.sat - s = g.1 - s := e
-      have := l d.sat (List.mem_cons_self _ _)
+      have := l d.sat (List.mem_cons_self)
       have := lf g hg
       omega
     · have hq : q = f.1 - s := List.mem_singleton.mp hq
@@ -916,7 +917,7 @@ theorem number_apart : ∀ (R : List Con) (p : Nat), Apart SCon.places (number p
 theorem number_mem : ∀ {R : List Con} {p : Nat} {s : SCon}, s ∈ number p R → ∃ c ∈ R, ∃ p, s = ofCon p c
   | c :: R, p, s, h => by
     cases List.mem_cons.mp h with
-    | inl e => exact ⟨c, List.mem_cons_self _ _, p, e⟩
+    | inl e => exact ⟨c, List.mem_cons_self, p, e⟩
     | inr h => obtain ⟨d, hd, r⟩ := number_mem h; exact ⟨d, List.mem_cons_of_mem _ hd, r⟩
 
 theorem place_any (σ : Assign) : ∀ (fs : List Form) (p : Nat), (place p fs).any (formVal 0 σ) = fs.any (·.eval σ)
@@ -946,11 +947,11 @@ theorem split_any (σ : Assign) : ∀ c : Con,
     rw [List.any_cons, ← ih]
     cases h : asLit f with
     | none =>
-      rw [List.filterMap_cons_none _ _ h, List.filter_cons, h]
+      rw [List.filterMap_cons_none h, List.filter_cons, h]
       simp only [Option.isNone_none, if_true, List.any_cons]
       cases f.eval σ <;> simp
     | some l =>
-      rw [List.filterMap_cons_some _ _ _ h, List.filter_cons, h]
+      rw [List.filterMap_cons_some h, List.filter_cons, h]
       simp only [Option.isNone_some, List.any_cons, asLit_val h, Bool.false_eq_true, if_false, Bool.or_assoc]
 
 theorem ofCon_val (p : Nat) (c : Con) (σ : Assign) : (ofCon p c).val 0 σ = c.eval σ := by
@@ -970,7 +971,7 @@ theorem start_inv (A B : List Con) (hA : ∀ c ∈ A, plain c = true) : Inv (num
     omega
   plain s hs := by
     obtain ⟨c, hc, p, rfl⟩ := number_mem hs
-    have : c.filter (asLit · |>.isNone) = [] := List.filter_eq_nil.mpr fun f hf => by
+    have : c.filter (asLit · |>.isNone) = [] := List.filter_eq_nil_iff.mpr fun f hf => by
       have := List.all_eq_true.mp (hA c hc) f hf
       cases h : asLit f with
       | none => rw [h] at this; cases this

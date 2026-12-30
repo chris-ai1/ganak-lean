@@ -46,7 +46,7 @@ def dropNodes (P : Nat → Bool) (ns : List Node) : List Node :=
 theorem map_same {α} {f : α → α} : ∀ {l : List α}, (∀ x ∈ l, f x = x) → l.map f = l
   | [], _ => rfl
   | x :: l, h => by
-    rw [List.map_cons, h x (List.mem_cons_self _ _), map_same fun y hy => h y (List.mem_cons_of_mem _ hy)]
+    rw [List.map_cons, h x (List.mem_cons_self), map_same fun y hy => h y (List.mem_cons_of_mem _ hy)]
 
 theorem dropNodes_eq (P : Nat → Bool) (ns : List Node) : dropNodes P ns = ns.map (dropNode P) := by
   unfold dropNodes
@@ -147,7 +147,7 @@ def pairs : List (List Nat) → List (List Nat)
 def mergeAll : Nat → List (List Nat) → List Nat
   | _, [] => []
   | _, [v] => v
-  | 0, vs => vs.join
+  | 0, vs => vs.flatten
   | k + 1, vs => mergeAll k (pairs vs)
 
 def checkArc (P : Nat → Bool) (infos : Array Stored) (a : Arc) : Option Info :=
@@ -215,15 +215,15 @@ theorem Perm.append_right (u : List Nat) {v w : List Nat} (p : Perm v w) : Perm 
   | swap x y l => exact .swap x y _
   | trans _ _ ih1 ih2 => exact .trans ih1 ih2
 
-theorem pairs_perm : ∀ vs : List (List Nat), Perm vs.join (pairs vs).join
+theorem pairs_perm : ∀ vs : List (List Nat), Perm vs.flatten (pairs vs).flatten
   | [] => .nil
   | [_] => Perm.refl _
   | v :: w :: vs => by
-    show Perm (v ++ (w ++ vs.join)) (merge v w ++ (pairs vs).join)
+    show Perm (v ++ (w ++ vs.flatten)) (merge v w ++ (pairs vs).flatten)
     rw [← List.append_assoc]
     exact .trans (Perm.append_right _ (merge_perm v w)) (Perm.append_left _ (pairs_perm vs))
 
-theorem mergeAll_perm : ∀ (k : Nat) (vs : List (List Nat)), Perm vs.join (mergeAll k vs)
+theorem mergeAll_perm : ∀ (k : Nat) (vs : List (List Nat)), Perm vs.flatten (mergeAll k vs)
   | 0, [] => .nil
   | _ + 1, [] => .nil
   | 0, [v] | _ + 1, [v] => by
@@ -271,7 +271,7 @@ theorem Distinct.perm {v w : List Nat} (p : Perm v w) : Distinct w → Distinct 
       | cons hy hl =>
         refine .cons (fun m => ?_) (.cons (fun m => hx (List.mem_cons_of_mem _ m)) hl)
         cases List.mem_cons.mp m with
-        | inl e => exact hx (e ▸ List.mem_cons_self _ _)
+        | inl e => exact hx (e ▸ List.mem_cons_self)
         | inr m => exact hy m
   | trans _ _ ih1 ih2 => exact fun h => ih1 (ih2 h)
 
@@ -283,7 +283,7 @@ theorem Distinct.disjoint {v w : List Nat} : Distinct (v ++ w) → ∀ x ∈ v, 
     cases h with
     | cons hy hl =>
       cases List.mem_cons.mp hx with
-      | inl e => exact hy (List.mem_append_of_mem_right _ (e ▸ hw))
+      | inl e => exact hy (List.mem_append_right _ (e ▸ hw))
       | inr m => exact ih hl x m hw
 
 /-- The recorded variables and counts are right. -/
@@ -292,7 +292,7 @@ theorem minus_mem {x : Nat} (acc v w : List Nat) (h : x ∈ acc ∨ x ∈ v) :
   induction acc, v, w using minus.induct with
   | case1 acc w =>
     unfold minus
-    exact .inr (List.mem_reverse.mpr (h.resolve_right (List.not_mem_nil x)))
+    exact .inr (List.mem_reverse.mpr (h.resolve_right (List.not_mem_nil)))
   | case2 acc y v ih =>
     unfold minus
     refine ih ?_
@@ -300,7 +300,7 @@ theorem minus_mem {x : Nat} (acc v w : List Nat) (h : x ∈ acc ∨ x ∈ v) :
     | inl h => exact .inl (List.mem_cons_of_mem _ h)
     | inr h =>
       cases List.mem_cons.mp h with
-      | inl e => exact .inl (e ▸ List.mem_cons_self _ _)
+      | inl e => exact .inl (e ▸ List.mem_cons_self)
       | inr h => exact .inr h
   | case3 acc y v z w hlt ih =>
     unfold minus
@@ -310,13 +310,13 @@ theorem minus_mem {x : Nat} (acc v w : List Nat) (h : x ∈ acc ∨ x ∈ v) :
     | inl h => exact .inl (List.mem_cons_of_mem _ h)
     | inr h =>
       cases List.mem_cons.mp h with
-      | inl e => exact .inl (e ▸ List.mem_cons_self _ _)
+      | inl e => exact .inl (e ▸ List.mem_cons_self)
       | inr h => exact .inr h
   | case4 acc v y w hlt ih =>
     unfold minus
     rw [if_neg hlt, if_pos rfl]
     by_cases e : x = y
-    · exact .inl (e ▸ List.mem_cons_self _ _)
+    · exact .inl (e ▸ List.mem_cons_self)
     · have : x ∈ acc ∨ x ∈ v := h.imp_right fun h => (List.mem_cons.mp h).resolve_left e
       exact (ih this).imp_left (List.mem_cons_of_mem _)
   | case5 acc y v z w hlt hne ih =>
@@ -341,17 +341,17 @@ theorem joinVars_ok {P : Nat → Bool} {v w u : List Nat} (h : joinVars P v w = 
         have h1 := (List.mem_filter.mp hx).2
         have h2 := (List.mem_filter.mp (List.mem_filter.mp hx).1).2
         rw [h1] at h2; cases h2
-      refine ⟨e, ?_, fun x hx => (p.mem x).mp (List.mem_append_of_mem_left _ hx), fun x hx => (p.mem x).mp ?_⟩
+      refine ⟨e, ?_, fun x hx => (p.mem x).mp (List.mem_append_left _ hx), fun x hx => (p.mem x).mp ?_⟩
       · have := p.filter P
         rw [List.filter_append, none, List.append_nil] at this
         exact this
       · cases hp : P x
         · cases minus_mem [] w v (.inr hx) with
-          | inl h => exact List.mem_append_of_mem_left _ h
-          | inr h => exact List.mem_append_of_mem_right _ (List.mem_filter.mpr ⟨h, by simp [hp]⟩)
+          | inl h => exact List.mem_append_left _ h
+          | inr h => exact List.mem_append_right _ (List.mem_filter.mpr ⟨h, by simp [hp]⟩)
         · have : x ∈ w.filter P := List.mem_filter.mpr ⟨hx, hp⟩
           rw [← e] at this
-          exact List.mem_append_of_mem_left _ (List.mem_filter.mp this).1
+          exact List.mem_append_left _ (List.mem_filter.mp this).1
     · cases h
 
 /-- `S` is what the nodes compute, `T` the same for the circuit without projected-out literals. -/
@@ -368,20 +368,20 @@ theorem checkItem_ok {P S T infos} (h : InfosOk P S T infos) {x : Item} {p : Inf
       funext σ; cases hp : P l.var <;> simp [dropItem, hp, Item.eval]
     rw [this]; exact Projects.lit l
   | free v => cases e; exact Projects.free v
-  | node i => obtain ⟨s, hs, rfl⟩ := Option.map_eq_some'.mp e; exact h i s hs
+  | node i => obtain ⟨s, hs, rfl⟩ := Option.map_eq_some_iff.mp e; exact h i s hs
 
 theorem Distinct.right {v w : List Nat} (h : Distinct (v ++ w)) : Distinct w := by
   induction v with
   | nil => exact h
   | cons x v ih => cases h with | cons _ hl => exact ih hl
 
-theorem runs_perm (r : List Nat) (vs : List (List Nat)) : Perm (r ++ vs.join) (runs r vs).join := by
+theorem runs_perm (r : List Nat) (vs : List (List Nat)) : Perm (r ++ vs.flatten) (runs r vs).flatten := by
   induction r, vs using runs.induct with
   | case1 r => unfold runs; exact Perm.refl _
   | case2 r x vs h ih =>
     unfold runs; rw [if_pos h]
     refine .trans ?_ ih
-    show Perm (r ++ x :: vs.join) (x :: (r ++ vs.join))
+    show Perm (r ++ x :: vs.flatten) (x :: (r ++ vs.flatten))
     clear ih h
     induction r with
     | nil => exact Perm.refl _
@@ -400,7 +400,7 @@ theorem runs_perm (r : List Nat) (vs : List (List Nat)) : Perm (r ++ vs.join) (r
     exact Perm.append_left r ih
 
 theorem gather_distinct {P infos} : ∀ {a : Arc} {vs ws : List (List Nat)} {c d : Nat},
-    gather P infos a vs c = some (ws, d) → Distinct ws.join → Distinct vs.join
+    gather P infos a vs c = some (ws, d) → Distinct ws.flatten → Distinct vs.flatten
   | [], _, _, _, _, e, h => by cases e; exact h
   | x :: a, vs, ws, c, d, e, h => by
     unfold gather at e
@@ -409,8 +409,8 @@ theorem gather_distinct {P infos} : ∀ {a : Arc} {vs ws : List (List Nat)} {c d
     · cases e
 
 theorem gather_ok {P S T infos} (h : InfosOk P S T infos) : ∀ {a : Arc} {vs ws : List (List Nat)} {c d : Nat}
-    {f g : Assign → Bool}, Projects P f g vs.join c → gather P infos a vs c = some (ws, d) → Distinct ws.join →
-      Projects P (fun σ => f σ && Arc.eval S σ a) (fun σ => g σ && Arc.eval T σ (dropArc P a)) ws.join d
+    {f g : Assign → Bool}, Projects P f g vs.flatten c → gather P infos a vs c = some (ws, d) → Distinct ws.flatten →
+      Projects P (fun σ => f σ && Arc.eval S σ a) (fun σ => g σ && Arc.eval T σ (dropArc P a)) ws.flatten d
   | [], _, _, _, _, f, g, hf, e, _ => by
     cases e
     have h1 : (fun σ => f σ && Arc.eval S σ []) = f := by funext σ; simp [Arc.eval]
@@ -531,7 +531,7 @@ theorem checkNodes_ok {P} : ∀ {ns : List Node} {S T : Sem} {infos r : Array St
         (T := T.set infos.size fun σ => Node.eval T σ (dropNode P n)) ?_ e
       · rw [Array.size_push] at this; exact this
       · intro i q hq
-        rw [Array.get?_push] at hq
+        rw [Array.getElem?_push] at hq
         by_cases hi : i = infos.size
         · rw [if_pos hi] at hq
           cases hq

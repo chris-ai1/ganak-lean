@@ -22,7 +22,7 @@ def canonical (xs : Family) :=
   (xs.toArray.qsort (fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 < b.2))).toList
 
 def add (h : Histogram) (f : Family) (z : Counts) : Histogram :=
-  h.insert f (branches true (h.findD f zero) z)
+  h.insert f (branches true (h.getD f zero) z)
 
 structure Meter where
   left : Nat
@@ -95,7 +95,7 @@ def histogram (cfg : Config) (b : Block) : M Histogram := do
       -- Full counts are linear and need no witness suppression.
       states := add states [key] ⟨1,0,.zero⟩
       let v := yes &&& visible
-      let old := projected.findD v []
+      let old := projected.getD v []
       charge (old.length+1)
       let f := includeState old key
       guard (f.length ≤ 256)
@@ -142,7 +142,7 @@ def evaluate (cfg : Config) (plan : Plan) : M Counts := do
     h ← foldBlock h localStates b.stop
     if h.isEmpty then return zero
   guard (h.size == 1)
-  let some z := h.find? [(0,0)] | failure
+  let some z := h.get? [(0,0)] | failure
   return plan.free.foldl (fun c v => product c (unconstrained cfg v)) z
 
 def count (i : Input) (fuel : Nat) : Option (Answer × String) := do

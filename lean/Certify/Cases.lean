@@ -109,7 +109,7 @@ theorem runRup_ok {τ : Assign} : ∀ {ss : List RupStep} {db : Db} {E : Array N
       · rename_i cs hcs
         have ⟨a, e⟩ := (Bool.and_eq_true _ _).mp e
         refine runRup_ok h (fun i x hx => ?_) e
-        rw [Array.get?_push] at hx
+        rw [Array.getElem?_push] at hx
         split at hx
         · cases hx
           unfold Equation.Holds
@@ -119,8 +119,8 @@ theorem runRup_ok {τ : Assign} : ∀ {ss : List RupStep} {db : Db} {E : Array N
 theorem ofList_mem {α} {l : List α} {i : Nat} {x : α} (h : (ofList l)[i]? = some x) : x ∈ l := by
   rw [ofList_eq] at h
   have hlt := lt_of_get h
-  rw [Array.getElem?_eq_getElem _ _ hlt] at h
-  have := Array.getElem_mem_data (⟨l⟩ : Array α) hlt
+  rw [Array.getElem?_eq_getElem hlt] at h
+  have := Array.getElem_mem_toList hlt
   rw [Option.some.inj h] at this
   exact this
 

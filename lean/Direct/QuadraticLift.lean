@@ -25,7 +25,7 @@ def gateTerms (g : Gate) : Option (List (List Nat)) := do
   for term in g.terms do
     let mut z := mask
     for x in term do
-      let k ← deps.indexOf? x.natAbs
+      let k ← deps.finIdxOf? x.natAbs
       let v := columns[k.val]!
       z := z &&& (if x > 0 then v else mask ^^^ v)
     bits := bits ||| z
@@ -124,11 +124,11 @@ structure System where
 def lift (i : Input) (rows : Rows) (plan : Plan) (prog : Program) (fuel : Nat) : Option System := do
   let allowance := min 750000 fuel
   let mut left := allowance
-  let mut p : Signals := mkArray (i.vars+1) []
+  let mut p : Signals := Array.replicate (i.vars+1) []
   for j in [:prog.roots.size] do p := p.set! prog.roots[j]! [2^j]
   let mut pairs := 0
-  let mut defs := mkArray (i.vars+1) none
-  let mut pending := mkArray (i.vars+1) false
+  let mut defs := Array.replicate (i.vars+1) none
+  let mut pending := Array.replicate (i.vars+1) false
   let mut deferred := []
   for g in prog.steps do
     defs := defs.set! g.out.natAbs (some g)

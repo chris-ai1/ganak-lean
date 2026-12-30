@@ -33,7 +33,7 @@ def norm : Con → Con → Option Con
 
 def member (a : Array Bool) (v : Nat) : Bool := a.getD v false
 def table (V vs : List Nat) : Array Bool :=
-  vs.foldl (fun a v => a.setD v true) (mkArray (V.foldl max 0 + 1) false)
+  vs.foldl (fun a v => a.setIfInBounds v true) (Array.replicate (V.foldl max 0 + 1) false)
 
 /-! ### Forms -/
 
@@ -145,7 +145,7 @@ theorem norm_mem {f : Form} : ∀ {c acc d : Con}, norm acc c = some d → f ∈
         · cases norm_mem h m with
           | inl h =>
             cases List.mem_cons.mp h with
-            | inl e => exact .inr (e ▸ List.mem_cons_self _ _)
+            | inl e => exact .inr (e ▸ List.mem_cons_self)
             | inr h => exact .inl h
           | inr h => exact .inr (List.mem_cons_of_mem _ h)
 

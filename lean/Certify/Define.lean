@@ -15,7 +15,7 @@ def allOver (p : Assign → Bool) : List Nat → Assign → Bool
   | [], σ => p σ
   | v :: vs, σ => allOver p vs (upd σ v true) && allOver p vs (upd σ v false)
 
-def conVars (R : List Con) : List Nat := R.bind fun c => c.bind Form.vars
+def conVars (R : List Con) : List Nat := R.flatMap fun c => c.flatMap Form.vars
 
 def tableLimit : Nat := 16
 
@@ -98,7 +98,7 @@ def oneValue (x : Nat) (D : List Con) : Bool :=
 
 def buckets (stage : Con → Nat) : Array (List Con) → List Con → Option (Array (List Con))
   | a, [] => some a
-  | a, c :: R => if h : stage c < a.size then buckets stage (a.set ⟨_, h⟩ (c :: a[stage c])) R else none
+  | a, c :: R => if h : stage c < a.size then buckets stage (a.set _ (c :: a[stage c]) h) R else none
 
 def peel (pos : Nat → Nat) : Nat → List Nat → List (List Con) → Option (List Con)
   | j, [], [T] => if T.all (·.within (j ≤ pos ·)) then some T else none
@@ -113,12 +113,12 @@ def stage (pos : Array Nat) (k : Nat) (c : Con) : Nat :=
 in the size of `R`. -/
 def removeVars (xs : List Nat) (V : List Nat) (R : List Con) : Option (List Nat × List Con) :=
   let k := xs.length
-  let pos := (xs.foldl (fun (a, i) x => (a.setD x i, i + 1)) (mkArray (V.foldl max 0 + 1) k, 0)).1
+  let pos := (xs.foldl (fun (a, i) x => (a.setIfInBounds x i, i + 1)) (Array.replicate (V.foldl max 0 + 1) k, 0)).1
   let names := ofList xs
   if V.all (fun v => k ≤ pos.getD v k || names[pos.getD v k]? == some v) then
-    match buckets (stage pos k) (mkArray (k + 1) []) R.reverse with
+    match buckets (stage pos k) (Array.replicate (k + 1) []) R.reverse with
     | none => none
-    | some B => match peel (pos.getD · k) 0 xs B.data with
+    | some B => match peel (pos.getD · k) 0 xs B.toList with
       | some T => some (V.filter (k ≤ pos.getD · k), T)
       | none => none
   else none
@@ -130,7 +130,7 @@ def restrict (s : List Nat) (σ ρ : Assign) : Assign := fun v => if v ∈ s the
 theorem allOver_ok {p : Assign → Bool} (σ : Assign) : ∀ (s : List Nat) (ρ : Assign), allOver p s ρ = true →
     p (restrict s σ ρ) = true
   | [], ρ, h => by
-    have : restrict [] σ ρ = ρ := funext fun v => if_neg (List.not_mem_nil v)
+    have : restrict [] σ ρ = ρ := funext fun v => if_neg (List.not_mem_nil)
     rw [this]; exact h
   | w :: s, ρ, h => by
     have h := (Bool.and_eq_true _ _).mp h
@@ -141,14 +141,14 @@ theorem allOver_ok {p : Assign → Bool} (σ : Assign) : ∀ (s : List Nat) (ρ 
       · rw [if_pos hv, if_pos (List.mem_cons_of_mem _ hv)]
       · rw [if_neg hv]
         by_cases e : v = w
-        · subst e; rw [if_pos (List.mem_cons_self _ _), if_pos rfl, hb]
+        · subst e; rw [if_pos (List.mem_cons_self), if_pos rfl, hb]
         · rw [if_neg e, if_neg fun m => (List.mem_cons.mp m).elim e hv]
     cases hb : σ w
     · rw [key _ hb]; exact allOver_ok σ s _ h.2
     · rw [key _ hb]; exact allOver_ok σ s _ h.1
 
 theorem mem_conVars {R : List Con} {v : Nat} : v ∈ conVars R ↔ ∃ c ∈ R, ∃ f ∈ c, v ∈ f.vars := by
-  simp [conVars, List.mem_bind]
+  simp [conVars, List.mem_flatMap]
 
 theorem scopeOf_mem {x : Nat} : ∀ {l acc s : List Nat}, scopeOf x acc l = some s →
     ∀ v, v ∈ s ↔ v ∈ acc ∨ (v ∈ l ∧ (v ≠ x ∨ v ∈ acc))
@@ -173,18 +173,18 @@ theorem scopeOf_mem {x : Nat} : ∀ {l acc s : List Nat}, scopeOf x acc l = some
         constructor
         · rintro (h | ⟨h, r⟩)
           · cases List.mem_cons.mp h with
-            | inl e => subst e; exact .inr ⟨List.mem_cons_self _ _, .inl fun e => hw (.inl e)⟩
+            | inl e => subst e; exact .inr ⟨List.mem_cons_self, .inl fun e => hw (.inl e)⟩
             | inr h => exact .inl h
           · cases r with
             | inl r => exact .inr ⟨List.mem_cons_of_mem _ h, .inl r⟩
             | inr r =>
               cases List.mem_cons.mp r with
-              | inl e => subst e; exact .inr ⟨List.mem_cons_self _ _, .inl fun e => hw (.inl e)⟩
+              | inl e => subst e; exact .inr ⟨List.mem_cons_self, .inl fun e => hw (.inl e)⟩
               | inr r => exact .inl r
         · rintro (h | ⟨h, r⟩)
           · exact .inl (List.mem_cons_of_mem _ h)
           · cases List.mem_cons.mp h with
-            | inl e => exact .inl (e ▸ List.mem_cons_self _ _)
+            | inl e => exact .inl (e ▸ List.mem_cons_self)
             | inr h => exact .inr ⟨h, r.imp_right (List.mem_cons_of_mem _)⟩
       · cases h
 
@@ -192,14 +192,14 @@ theorem scopeOf_nil {x : Nat} {l s : List Nat} (h : scopeOf x [] l = some s) (v 
     v ∈ s ↔ v ∈ l ∧ v ≠ x := by
   rw [scopeOf_mem h v]; simp
 
-theorem array_mem {R : Array Con} {i : Nat} {c : Con} (h : R[i]? = some c) : c ∈ R.data := by
+theorem array_mem {R : Array Con} {i : Nat} {c : Con} (h : R[i]? = some c) : c ∈ R.toList := by
   by_cases hi : i < R.size
   · rw [getElem?_pos R i hi] at h
-    cases h; exact Array.getElem_mem_data R hi
+    cases h; exact Array.getElem_mem_toList hi
   · rw [getElem?_neg R i hi] at h; cases h
 
 theorem picks_mem {R : Array Con} : ∀ {is : List Nat} {acc S : List Con}, picks R acc is = some S →
-    ∀ c ∈ S, c ∈ acc ∨ c ∈ R.data
+    ∀ c ∈ S, c ∈ acc ∨ c ∈ R.toList
   | [], acc, S, h, c, m => by cases h; exact .inl m
   | i :: is, acc, S, h, c, m => by
     unfold picks at h
@@ -267,18 +267,18 @@ theorem takeOut_mem {d : Con} : ∀ {R out rest : List Con} {n : Nat} {is : List
     unfold takeOut at h
     rcases takeOut_mem h with h | h | h
     · exact .inl h
-    · exact .inr ((List.mem_cons.mp h).elim (fun e => .inr (e ▸ List.mem_cons_self _ _)) .inl)
+    · exact .inr ((List.mem_cons.mp h).elim (fun e => .inr (e ▸ List.mem_cons_self)) .inl)
     · exact .inr (.inr (List.mem_cons_of_mem _ h))
   | c :: R, out, rest, n, i :: is, h => by
     unfold takeOut at h
     split at h
     · rcases takeOut_mem h with h | h | h
-      · exact (List.mem_cons.mp h).elim (fun e => .inr (.inr (e ▸ List.mem_cons_self _ _))) .inl
+      · exact (List.mem_cons.mp h).elim (fun e => .inr (.inr (e ▸ List.mem_cons_self))) .inl
       · exact .inr (.inl h)
       · exact .inr (.inr (List.mem_cons_of_mem _ h))
     · rcases takeOut_mem h with h | h | h
       · exact .inl h
-      · exact .inr ((List.mem_cons.mp h).elim (fun e => .inr (e ▸ List.mem_cons_self _ _)) .inl)
+      · exact .inr ((List.mem_cons.mp h).elim (fun e => .inr (e ▸ List.mem_cons_self)) .inl)
       · exact .inr (.inr (List.mem_cons_of_mem _ h))
 
 /-! ### Counting -/
@@ -561,14 +561,14 @@ theorem evalSets_set {c : Con} {σ : Assign} : ∀ {l : List (List Con)} {i : Na
     cases c.eval σ <;> cases evalAll D σ <;> rfl
 
 theorem buckets_eval {stage : Con → Nat} (σ : Assign) : ∀ {R : List Con} {a B : Array (List Con)},
-    buckets stage a R = some B → evalSets B.data σ = (evalAll R σ && evalSets a.data σ)
+    buckets stage a R = some B → evalSets B.toList σ = (evalAll R σ && evalSets a.toList σ)
   | [], a, B, h => by cases h; rfl
   | c :: R, a, B, h => by
     unfold buckets at h
     split at h
     · rename_i hi
       rw [buckets_eval σ h]
-      show (_ && evalSets (a.data.set (stage c) (c :: a.data[stage c])) σ) = ((c.eval σ && evalAll R σ) && _)
+      show (_ && evalSets (a.toList.set (stage c) (c :: a.toList[stage c])) σ) = ((c.eval σ && evalAll R σ) && _)
       rw [evalSets_set hi]
       cases c.eval σ <;> cases evalAll R σ <;> rfl
     · cases h
@@ -579,21 +579,21 @@ theorem evalSets_replicate (σ : Assign) : ∀ n, evalSets (List.replicate n [])
 
 /-- Every constraint of the buckets is one of `R`, or was there before. -/
 theorem buckets_mem {stage : Con → Nat} {P : Con → Prop} : ∀ {R : List Con} {a B : Array (List Con)},
-    buckets stage a R = some B → (∀ c ∈ R, P c) → (∀ D ∈ a.data, ∀ c ∈ D, P c) → ∀ D ∈ B.data, ∀ c ∈ D, P c
+    buckets stage a R = some B → (∀ c ∈ R, P c) → (∀ D ∈ a.toList, ∀ c ∈ D, P c) → ∀ D ∈ B.toList, ∀ c ∈ D, P c
   | [], a, B, h, _, ha => by cases h; exact ha
   | c :: R, a, B, h, hR, ha => by
     unfold buckets at h
     split at h
     · rename_i hi
       refine buckets_mem h (fun d m => hR d (List.mem_cons_of_mem _ m)) fun D hD d hd => ?_
-      have hD : D ∈ a.data.set (stage c) (c :: a.data[stage c]) := hD
+      have hD : D ∈ a.toList.set (stage c) (c :: a.toList[stage c]) := hD
       cases List.mem_or_eq_of_mem_set hD with
       | inl m => exact ha D m d hd
       | inr e =>
         subst e
         cases List.mem_cons.mp hd with
-        | inl e => exact e ▸ hR c (List.mem_cons_self _ _)
-        | inr m => exact ha _ (List.getElem_mem _ _ hi) d m
+        | inl e => exact e ▸ hR c (List.mem_cons_self)
+        | inr m => exact ha _ (List.getElem_mem hi) d m
     · cases h
 
 theorem all_within {pos : Nat → Nat} {j : Nat} {D : List Con} (h : D.all (·.within (j ≤ pos ·)) = true) :
@@ -661,13 +661,13 @@ theorem peel_ok {pos : Nat → Nat} {V : List Nat} (hf : Fresh V) : ∀ {xs : Li
       refine ⟨List.mem_cons_of_mem _ ih.1, ih.2.1, fun σ => ?_⟩
       have hxV : x ∈ V := by
         obtain ⟨c, hc, f, hf, hv⟩ := oneValue_occurs one
-        exact ho D (List.mem_cons_self _ _) c hc f hf x hv
+        exact ho D (List.mem_cons_self) c hc f hf x hv
       have hxF : x ∈ V.filter (j ≤ pos ·) := List.mem_filter.mpr ⟨hxV, by simp [hx]⟩
       have eV : (V.filter (j ≤ pos ·)).filter (· ≠ x) = V.filter (j + 1 ≤ pos ·) := by
         rw [List.filter_filter]
         refine List.filter_congr fun v hv => ?_
         apply Bool.eq_iff_iff.mpr
-        simp only [decide_eq_true_eq]
+        simp only [decide_eq_true_eq, Bool.and_eq_true]
         constructor
         · intro ⟨h1, h2⟩
           by_cases e : pos v = j
@@ -708,7 +708,7 @@ theorem removeVars_ok {xs V V' : List Nat} {R R' : List Con} (h : removeVars xs 
       split at h
       · rename_i T hT
         cases h
-        have hR : ∀ D ∈ B.data, Over V D := by
+        have hR : ∀ D ∈ B.toList, Over V D := by
           have := buckets_mem (P := fun c => ∀ f ∈ c, ∀ v ∈ f.vars, v ∈ V) hB
             (fun c hc => ho c (List.mem_reverse.mp hc)) (fun D hD c hc => by
               have : D = [] := (List.mem_replicate.mp hD).2
@@ -723,7 +723,7 @@ theorem removeVars_ok {xs V V' : List Nat} {R R' : List Con} (h : removeVars xs 
             have h : (Array.mk xs)[pos.getD v xs.length]? = some v := by simpa using h
             rw [e, Nat.zero_add] at h
             have hi' : i < (Array.mk xs).size := hi
-            rw [Array.getElem?_eq_getElem _ _ hi'] at h
+            rw [Array.getElem?_eq_getElem hi'] at h
             rw [List.getElem?_eq_getElem hi]; exact h) hR
         rw [Nat.zero_add] at p
         refine ⟨hf.filter _, fun c hc f hf v hv => List.mem_filter.mpr
@@ -733,7 +733,7 @@ theorem removeVars_ok {xs V V' : List Nat} {R R' : List Con} (h : removeVars xs 
         rw [all]
         refine count_agree V σ fun τ => ?_
         rw [buckets_eval τ hB, evalAll_reverse]
-        have : evalSets (mkArray (xs.length + 1) ([] : List Con)).data τ = true := evalSets_replicate τ _
+        have : evalSets (Array.replicate (xs.length + 1) ([] : List Con)).toList τ = true := evalSets_replicate τ _
         rw [this, Bool.and_true]
       · cases h
   · cases h

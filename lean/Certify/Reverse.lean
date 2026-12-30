@@ -54,7 +54,7 @@ theorem markNodes_ok {c : Clause} : ∀ {ns : List Node} {S : Sem} {marks : Arra
       (marks := marks.push (markNode c marks n)) ?_
     · rw [Array.size_push] at this; exact this
     · intro i hi σ hs
-      rw [Array.get?_push] at hi
+      rw [Array.getElem?_push] at hi
       by_cases hk : i = marks.size
       · rw [if_pos hk] at hi
         have hm : markNode c marks n = true := by simpa using hi
@@ -91,7 +91,7 @@ theorem mem_range {x n : Nat} (h : x < n) : x ∈ List.range n := by
       | inr h => exact .inr (List.mem_cons_of_mem _ h)
       | inl h =>
         by_cases e : x = k
-        · exact .inr (e ▸ List.mem_cons_self _ _)
+        · exact .inr (e ▸ List.mem_cons_self)
         · exact .inl (by omega)
   exact key n [] (.inl h)
 
@@ -104,10 +104,10 @@ def impliesAll (n : Nat) (F : Cnf) (ns : List Node) (infos : Array Stored) (root
   let Fa : Array Clause := ofList F
   let xs := (List.range F.length).filter fun x => !(match Fa[x]? with | some c => tautology c | none => false)
   let k := ns.length
-  let w : Work := ⟨.empty F.length, .empty (2 * n + 2), .empty k, mkArray (n + 1) 0⟩
+  let w : Work := ⟨.empty F.length, .empty (2 * n + 2), .empty k, Array.replicate (n + 1) 0⟩
   let nodes := ofList ns
-  batches (fun xs => if h : root < (mkArray k ([] : List Nat)).size
-    then descend Fa infos nodes k ((mkArray k []).set ⟨root, h⟩ xs) w else false) (batchSize xs.length k) xs.length xs ||
+  batches (fun xs => if h : root < (Array.replicate k ([] : List Nat)).size
+    then descend Fa infos nodes k ((Array.replicate k []).set root xs h) w else false) (batchSize xs.length k) xs.length xs ||
     F.all (implies ns root)
 
 theorem impliesAll_ok {P n F ns infos root} (hi : checkNodes P ns #[] = some infos)
@@ -122,7 +122,7 @@ theorem impliesAll_ok {P n F ns infos root} (hi : checkNodes P ns #[] = some inf
     obtain ⟨x, hx, hxc⟩ := List.getElem_of_mem hc
     cases ht : tautology c
     · have hFx : (⟨F⟩ : Array Clause)[x]? = some c := by
-        rw [Array.getElem?_eq_getElem _ _ hx]; exact congrArg some hxc
+        rw [Array.getElem?_eq_getElem hx]; exact congrArg some hxc
       obtain ⟨b, hb, h⟩ := batches_ok h x (by
         rw [List.mem_filter]
         refine ⟨mem_range hx, ?_⟩
@@ -131,10 +131,10 @@ theorem impliesAll_ok {P n F ns infos root} (hi : checkNodes P ns #[] = some inf
       · rename_i hr
         have hk : root < ns.length := by simpa using hr
         refine descend_ok (S := sem ns) (fun i nd hnd => ?_) h root hk x
-          ⟨_, Array.getElem?_set_eq _ _ _, hb⟩ e c hFx
+          ⟨_, Array.getElem?_set_self _, hb⟩ e c hFx
         have hlt := lt_of_get hnd
         have hl : ns[i]? = some nd := by
-          rw [Array.getElem?_eq_getElem _ _ hlt] at hnd
+          rw [Array.getElem?_eq_getElem hlt] at hnd
           rw [List.getElem?_eq_getElem hlt]; exact hnd
         have := semFrom_node σ (k := 0) (S := fun _ _ => false) (checkNodes_below hi) i nd hl
         simpa [sem] using this
@@ -146,11 +146,11 @@ def impliesAllIO (tell : String → Nat → Nat → IO Unit) (n : Nat) (F : Cnf)
   let Fa : Array Clause := ofList F
   let xs := (List.range F.length).filter fun x => !(match Fa[x]? with | some c => tautology c | none => false)
   let k := ns.length
-  let w : Work := ⟨.empty F.length, .empty (2 * n + 2), .empty k, mkArray (n + 1) 0⟩
+  let w : Work := ⟨.empty F.length, .empty (2 * n + 2), .empty k, Array.replicate (n + 1) 0⟩
   let nodes := ofList ns
   let total := xs.length
-  let ⟨r, e⟩ ← batchesIO (fun left => tell "circuit against the CNF, clauses" (total - left) total) (fun xs => if h : root < (mkArray k ([] : List Nat)).size
-    then descend Fa infos nodes k ((mkArray k []).set ⟨root, h⟩ xs) w else false) (batchSize xs.length k) xs.length xs
+  let ⟨r, e⟩ ← batchesIO (fun left => tell "circuit against the CNF, clauses" (total - left) total) (fun xs => if h : root < (Array.replicate k ([] : List Nat)).size
+    then descend Fa infos nodes k ((Array.replicate k []).set root xs h) w else false) (batchSize xs.length k) xs.length xs
   return ⟨r || F.all (implies ns root), by rw [e]; rfl⟩
 
 /-- The circuit's structure, its projected count, and that all its models satisfy the CNF. -/
@@ -202,7 +202,7 @@ theorem checkReverse_projects {n P F ns root c} (h : checkReverse n P F ns root 
         cases h
         have ok := checkNodes_ok (S := fun _ _ => false) (T := fun _ _ => false) (infos := #[])
           (fun i p e => absurd (lt_of_get e) (Nat.not_lt_zero i)) hi
-        obtain ⟨s, hs, hsi⟩ := Option.map_eq_some'.mp hr
+        obtain ⟨s, hs, hsi⟩ := Option.map_eq_some_iff.mp hr
         have hv := ok root s hs
         rw [hsi] at hv
         refine ⟨v, hv, hc.1, fun x hx => ?_⟩
@@ -219,7 +219,7 @@ theorem checkReverse_below (Q : Nat → Bool) {n P F ns root c} (h : checkRevers
   · rename_i hi
     intro i nd hn
     rw [List.getElem?_map] at hn
-    obtain ⟨m, hm, rfl⟩ := Option.map_eq_some'.mp hn
+    obtain ⟨m, hm, rfl⟩ := Option.map_eq_some_iff.mp hn
     exact (checkNodes_below hi i m hm).drop Q
 
 theorem checkReverse_implies {n P F ns root c} (h : checkReverse n P F ns root = some c)

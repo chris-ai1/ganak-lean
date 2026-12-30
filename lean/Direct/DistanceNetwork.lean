@@ -51,8 +51,8 @@ in the obligations, since they may admit multiple hidden witnesses. -/
 def symbols (i : Input) (rows : Rows) (vs : Array Nat) : M Symbols := do
   let cfg := (⟨i.shown,i.weights⟩ : Config)
   let names := aliasMap cfg rows
-  let mut roots := mkArray (i.vars+1) false
-  let mut ids := mkArray (i.vars+1) 0
+  let mut roots := Array.replicate (i.vars+1) false
+  let mut ids := Array.replicate (i.vars+1) 0
   let mut center := 0
   for j in [:vs.size] do
     let v := vs[j]!
@@ -65,7 +65,7 @@ def symbols (i : Input) (rows : Rows) (vs : Array Nat) : M Symbols := do
   let cs := rows.toArray
   let defs := Circuit.detect i.vars cs
   let mut known := roots
-  let mut used := mkArray cs.size false
+  let mut used := Array.replicate cs.size false
   let mut gates := 0
   for _ in [:min 512 (i.vars+1)] do
     charge (i.vars+1)
@@ -88,7 +88,7 @@ subset thresholds without assuming uniform clause order or signs. -/
 def split (i : Input) (rows : Rows) (vs : Array Nat) (s : Symbols)
     (expose : Bool) : M Network := do
   let mut grouped : HashMap (List Int) Nat := {}
-  let mut external := mkArray (i.vars+1) false
+  let mut external := Array.replicate (i.vars+1) false
   let cs := rows.toArray
   for j in [:cs.size] do
     if s.used[j]! then continue
@@ -103,7 +103,7 @@ def split (i : Input) (rows : Rows) (vs : Array Nat) (s : Symbols)
         clause := clause.push x
     if pred == 1 then continue
     let key := (clause.qsort (· < ·)).toList
-    let prev := grouped.findD key 1
+    let prev := grouped.getD key 1
     grouped := grouped.insert key (← combine false prev pred)
   let mut hidden := []
   let mut outputs := 0
@@ -116,8 +116,8 @@ def split (i : Input) (rows : Rows) (vs : Array Nat) (s : Symbols)
       let t := s.ids[v]!
       let pos := [(v : Int)]
       let neg := [-(v : Int)]
-      grouped := grouped.insert neg (← combine false (grouped.findD neg 1) t)
-      grouped := grouped.insert pos (← combine false (grouped.findD pos 1) (← invert t))
+      grouped := grouped.insert neg (← combine false (grouped.getD neg 1) t)
+      grouped := grouped.insert pos (← combine false (grouped.getD pos 1) (← invert t))
   let mut base := []
   let mut obligations := #[]
   for (row,pred) in grouped.toList do
@@ -146,12 +146,12 @@ def horn (net : Network) (negative : Bool) : M Nat := do
       let mut root := condition
       for v in body do
         if root == 0 then break
-        root ← combine false root (forced.findD v 0)
+        root ← combine false root (forced.getD v 0)
       if root == 0 then continue
       if head == 0 then
         conflict ← combine true conflict root
       else
-        let old := forced.findD head 0
+        let old := forced.getD head 0
         let new ← combine true old root
         if new != old then
           forced := forced.insert head new

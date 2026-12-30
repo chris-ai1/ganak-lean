@@ -200,7 +200,7 @@ def discover (ctx : Search.Config) (n : Nat) (rows : Rows) (limit : Nat) :
   if limit == 0 || cost > (← get).left/2 then return #[]
   charge cost
   let mut keys : HashMap Cube Unit := {}
-  let mut active := mkArray (n+1) false
+  let mut active := Array.replicate (n+1) false
   for row in rows do
     keys := keys.insert (normalizeRow row) ()
     for x in row do active := active.set! x.natAbs true

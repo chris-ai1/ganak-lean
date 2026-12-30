@@ -36,7 +36,7 @@ theorem count_irrel {f : Assign → Bool} {U : List Nat} (h : DepOn f U) :
     ∀ (V : List Nat) (σ τ : Assign), (∀ v ∈ U, v ∉ V → σ v = τ v) → count V f σ = count V f τ
   | [], σ, τ, e => by
     simp only [count]
-    rw [h σ τ (fun v hv => e v hv (List.not_mem_nil v))]
+    rw [h σ τ (fun v hv => e v hv (List.not_mem_nil))]
   | w :: V, σ, τ, e => by
     simp only [count]
     have step : ∀ b, count V f (upd σ w b) = count V f (upd τ w b) := fun b =>
@@ -93,7 +93,7 @@ theorem count_guard {f g : Assign → Bool} {V : List Nat} (hf : DepOn f V) :
     simp only [count]
     cases f σ <;> cases g σ <;> rfl
   | w :: W, σ, hd => by
-    have hw : w ∉ V := hd w (List.mem_cons_self _ _)
+    have hw : w ∉ V := hd w (List.mem_cons_self)
     have hW : ∀ x ∈ W, x ∉ V := fun x hx => hd x (List.mem_cons_of_mem _ hx)
     simp only [count]
     rw [count_guard hf W _ hW, count_guard hf W _ hW, hf.upd hw, hf.upd hw]
@@ -139,8 +139,8 @@ theorem and {f g V W c d} (hf : Counts f V c) (hg : Counts g W d) (hd : ∀ v �
     Counts (fun σ => f σ && g σ) (V ++ W) (c * d) where
   dep σ τ e := by
     show (f σ && g σ) = (f τ && g τ)
-    rw [hf.dep σ τ (fun v hv => e v (List.mem_append_of_mem_left _ hv)),
-      hg.dep σ τ (fun v hv => e v (List.mem_append_of_mem_right _ hv))]
+    rw [hf.dep σ τ (fun v hv => e v (List.mem_append_left _ hv)),
+      hg.dep σ τ (fun v hv => e v (List.mem_append_right _ hv))]
   cnt σ := by
     rw [count_and hg.dep V V σ hf.dep (fun w hw hv => hd w hv hw) hd, hf.cnt, hg.cnt]
 
@@ -167,7 +167,7 @@ theorem existsOver_iff {f : Assign → Bool} : ∀ (V : List Nat) (σ : Assign),
     constructor
     · intro h; exact ⟨σ, fun _ _ => rfl, h⟩
     · rintro ⟨τ, h, e⟩
-      have : τ = σ := funext fun v => h v (List.not_mem_nil v)
+      have : τ = σ := funext fun v => h v (List.not_mem_nil)
       rw [← this]; exact e
   | w :: V, σ => by
     simp only [existsOver, Bool.or_eq_true, existsOver_iff V]
@@ -176,7 +176,7 @@ theorem existsOver_iff {f : Assign → Bool} : ∀ (V : List Nat) (σ : Assign),
       have key : ∀ b, (∃ τ, (∀ v, v ∉ V → τ v = upd σ w b v) ∧ f τ = true) →
           ∃ τ, (∀ v, v ∉ w :: V → τ v = σ v) ∧ f τ = true := fun b ⟨τ, h, e⟩ =>
         ⟨τ, fun v hv => by
-          have hn : v ≠ w := fun e => hv (e ▸ List.mem_cons_self _ _)
+          have hn : v ≠ w := fun e => hv (e ▸ List.mem_cons_self)
           rw [h v (fun m => hv (List.mem_cons_of_mem _ m))]
           simp [upd, hn], e⟩
       cases h with
@@ -243,7 +243,7 @@ theorem lit (l : Lit) : Projects P l.eval (fun σ => if P l.var then l.eval σ e
       have : v ≠ l.var := fun e => by
         subst e
         cases hv with
-        | inl hv => exact hv (List.mem_cons_self _ _)
+        | inl hv => exact hv (List.mem_cons_self)
         | inr hv => rw [h] at hv; cases hv
       simp [upd, this]
     · exact ⟨σ, fun _ _ => rfl, by simpa [h] using e⟩
@@ -263,15 +263,15 @@ theorem and {f g f' g' V W c d} (h : Projects P f g V c) (h' : Projects P f' g' 
     exact h.cnt.and h'.cnt fun v hv hw => hd v (List.mem_filter.mp hv).1 (List.mem_filter.mp hw).1
   dep σ τ e := by
     show (f σ && f' σ) = (f τ && f' τ)
-    rw [h.dep σ τ (fun v hv => e v (List.mem_append_of_mem_left _ hv)),
-      h'.dep σ τ (fun v hv => e v (List.mem_append_of_mem_right _ hv))]
+    rw [h.dep σ τ (fun v hv => e v (List.mem_append_left _ hv)),
+      h'.dep σ τ (fun v hv => e v (List.mem_append_right _ hv))]
   wit σ e := by
     simp only [Bool.and_eq_true] at e
     obtain ⟨τ, ht, hf⟩ := h.wit σ e.1
     obtain ⟨ρ, hr, hf'⟩ := h'.wit σ e.2
     refine ⟨fun v => if v ∈ V then τ v else ρ v, fun v hv => ?_, ?_⟩
-    · have hv1 : v ∉ V ∨ P v = true := hv.imp_left fun hn hm => hn (List.mem_append_of_mem_left _ hm)
-      have hv2 : v ∉ W ∨ P v = true := hv.imp_left fun hn hm => hn (List.mem_append_of_mem_right _ hm)
+    · have hv1 : v ∉ V ∨ P v = true := hv.imp_left fun hn hm => hn (List.mem_append_left _ hm)
+      have hv2 : v ∉ W ∨ P v = true := hv.imp_left fun hn hm => hn (List.mem_append_right _ hm)
       by_cases hm : v ∈ V
       · simp only [if_pos hm]; exact ht v hv1
       · simp only [if_neg hm]; exact hr v hv2

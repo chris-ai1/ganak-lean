@@ -56,7 +56,7 @@ def packFrom : (last : Option Nat) → List Nat → ByteArray → ByteArray
   | last, x :: l, b => packFrom (some x) l (pushNat 10 (match last with | none => x | some y => y - x) b)
 
 def pack (l : List Nat) : Packed :=
-  let p := .bytes (packFrom none l.reverse (.mkEmpty l.length))
+  let p := .bytes (packFrom none l.reverse (.emptyWithCapacity l.length))
   if p.list = l then p else .plain l
 
 theorem pack_list (l : List Nat) : (pack l).list = l := by

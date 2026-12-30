@@ -28,7 +28,7 @@ def extract (rs : Rows) : Array Nat × Rows := Id.run do
         signs := signs + bit
         odd := !odd
     let key := (support,odd)
-    let g := groups.findD key {}
+    let g := groups.getD key {}
     if !g.members.contains signs then
       groups := groups.insert key ⟨g.members.insert signs (),c :: g.rows⟩
   let mut eqs := #[]
@@ -48,7 +48,7 @@ def insert (b : Basis) (row : Nat) : Basis := Id.run do
   for _ in [:b.pivots.size+1] do
     if x < 2 then return { b with inconsistent := b.inconsistent || x == 1 }
     let v := x.log2
-    let some r := b.pivots.find? v | return { b with pivots := b.pivots.insert v x }
+    let some r := b.pivots.get? v | return { b with pivots := b.pivots.insert v x }
     x := x ^^^ r
   return b
 

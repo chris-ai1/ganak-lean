@@ -40,7 +40,7 @@ def intern (a : Array Nat) : M Nat := do
   let words := a.foldl (fun n x => n+1+x.log2/64) 0
   charge (words+1)
   let s ← get
-  if let some id := s.ids.find? a then
+  if let some id := s.ids.get? a then
     set { s with shared := s.shared+1 }
     return id
   let id := s.data.size
@@ -102,7 +102,7 @@ def contract (dims rank : Array Nat) (v : Nat) (bucket : List Factor) : M Factor
   for f in bucket do
     let mut axes := #[]
     for x in f.scope do
-      let some pos := vars.indexOf? x | failure
+      let some pos := vars.finIdxOf? x | failure
       axes := axes.push pos.val
     wires := wires.push (f.id,axes)
   -- A different permutation of equal IDs may miss a cache hit but
@@ -110,7 +110,7 @@ def contract (dims rank : Array Nat) (v : Nat) (bucket : List Factor) : M Factor
   let w := wires.qsort fun a b => a.1 < b.1
   let key := (r,w)
   modify fun s => { s with width := max s.width rest.size }
-  if let some id := (← get).joins.find? key then
+  if let some id := (← get).joins.get? key then
     modify fun s => { s with hits := s.hits+1 }
     return ⟨rest,id⟩
   let id ← compute r w
@@ -120,7 +120,7 @@ def contract (dims rank : Array Nat) (v : Nat) (bucket : List Factor) : M Factor
   return ⟨rest,id⟩
 
 def evaluate (dims rank seq : Array Nat) (factors : Array Factor) : M Nat := do
-  let mut buckets := mkArray seq.size ([] : List Factor)
+  let mut buckets := Array.replicate seq.size ([] : List Factor)
   for f in factors do buckets := place rank buckets f
   let mut scalar := 1
   for k in [:seq.size] do
@@ -147,11 +147,11 @@ def boolean (n : Nat) (rank seq : Array Nat) (rs : Rows) : M Nat := do
   for (scope,bad) in (Tables.groupRows rank rs).toList do
     let size := 2^scope.length
     charge size
-    let mut a := mkArray size 1
+    let mut a := Array.replicate size 1
     for j in bad do a := a.set! j 0
     let id ← intern a
     factors := factors.push (Factor.mk scope.toArray id)
-  evaluate (mkArray (n+1) 2) rank seq factors
+  evaluate (Array.replicate (n+1) 2) rank seq factors
 
 def measure (i : Input) (fuel : Nat) : Option (Answer × String × Nat) := do
   let cost := 1+i.vars+inputWork i

@@ -95,15 +95,15 @@ def run (n : Nat) (F : Cnf) (p : Rewrite) : Option (List Con) :=
         | some gone => if upTo (fun i => kept.has i || gone.has i) cls.size then some R else none
   else none
 
-theorem get_data {α} (a : Array α) (i : Nat) : a[i]? = a.data[i]? := by
-  rw [Array.getElem?_eq_data_get?, List.get?_eq_getElem?]
+theorem get_data {α} (a : Array α) (i : Nat) : a[i]? = a.toList[i]? := by
+  rw [← Array.getElem?_toList]
 
-theorem nth_mem {α} {db : Array α} {i : Nat} {c : α} (h : nth db i = some c) : c ∈ db.data := by
+theorem nth_mem {α} {db : Array α} {i : Nat} {c : α} (h : nth db i = some c) : c ∈ db.toList := by
   cases i with
   | zero => cases h
-  | succ i => exact List.getElem?_mem ((get_data db i).symm.trans h)
+  | succ i => exact List.mem_of_getElem? ((get_data db i).symm.trans h)
 
-theorem walk_ok {db c scope σ} (hdb : ∀ d ∈ db.data, Con.eval d σ = true)
+theorem walk_ok {db c scope σ} (hdb : ∀ d ∈ db.toList, Con.eval d σ = true)
     (hc : c.within (scope.contains ·) = true) : ∀ {todo a hs r}, walk db c scope todo a hs = some r →
     (∀ v ∈ scope, v ∈ todo ∨ look a v = σ v) → c.eval σ = true
   | [], a, hs, r, h, inv => by
@@ -149,7 +149,7 @@ theorem walk_ok {db c scope σ} (hdb : ∀ d ∈ db.data, Con.eval d σ = true)
       · rw [e] at step; exact walk_ok hdb hc h1 step
 
 theorem addOk_ok {n db a} (h : addOk n db a = true) : a.con.within (inRange n) = true ∧
-    ∀ σ, (∀ d ∈ db.data, Con.eval d σ = true) → a.con.eval σ = true := by
+    ∀ σ, (∀ d ∈ db.toList, Con.eval d σ = true) → a.con.eval σ = true := by
   unfold addOk at h
   simp only [Bool.and_eq_true] at h
   refine ⟨h.1.1.2, fun σ hdb => ?_⟩
@@ -158,9 +158,9 @@ theorem addOk_ok {n db a} (h : addOk n db a = true) : a.con.within (inRange n) =
   | some r => exact walk_ok hdb h.1.2 e fun v hv => .inl hv
 
 theorem addAll_ok {n} : ∀ {l db db'}, addAll n db l = some db' →
-    (∃ ext, db'.data = db.data ++ ext) ∧
-    ((∀ d ∈ db.data, Con.within d (inRange n) = true) → ∀ d ∈ db'.data, Con.within d (inRange n) = true) ∧
-    ∀ σ, (∀ d ∈ db.data, Con.eval d σ = true) → ∀ d ∈ db'.data, Con.eval d σ = true
+    (∃ ext, db'.toList = db.toList ++ ext) ∧
+    ((∀ d ∈ db.toList, Con.within d (inRange n) = true) → ∀ d ∈ db'.toList, Con.within d (inRange n) = true) ∧
+    ∀ σ, (∀ d ∈ db.toList, Con.eval d σ = true) → ∀ d ∈ db'.toList, Con.eval d σ = true
   | [], db, db', h => by cases h; exact ⟨⟨[], by simp⟩, id, fun _ => id⟩
   | a :: l, db, db', h => by
     unfold addAll at h
@@ -169,13 +169,13 @@ theorem addAll_ok {n} : ∀ {l db db'}, addAll n db l = some db' →
     · rw [e, if_pos rfl] at h
       have ⟨⟨ext, hx⟩, hr, hs⟩ := addAll_ok h
       have ⟨ar, as⟩ := addOk_ok e
-      have push : ∀ {p : Con → Prop}, (∀ d ∈ db.data, p d) → p a.con → ∀ d ∈ (db.push a.con).data, p d := by
+      have push : ∀ {p : Con → Prop}, (∀ d ∈ db.toList, p d) → p a.con → ∀ d ∈ (db.push a.con).toList, p d := by
         intro p h1 h2 d hd
-        rw [Array.push_data] at hd
+        rw [Array.toList_push] at hd
         cases List.mem_append.mp hd with
         | inl m => exact h1 d m
         | inr m => rw [List.mem_singleton.mp m]; exact h2
-      refine ⟨⟨a.con :: ext, by rw [hx, Array.push_data, List.append_assoc]; rfl⟩, fun g => hr (push g ar),
+      refine ⟨⟨a.con :: ext, by rw [hx, Array.toList_push, List.append_assoc]; rfl⟩, fun g => hr (push g ar),
         fun σ g => hs σ (push g (as σ g))⟩
 
 theorem has_empty (s i : Nat) : (Marks.empty s).has i = false := by
@@ -183,12 +183,12 @@ theorem has_empty (s i : Nat) : (Marks.empty s).has i = false := by
   · rfl
   · have h := Marks.has_iff.mp h
     have hi := lt_of_get h
-    rw [Array.getElem?_eq_getElem _ _ hi] at h
+    rw [Array.getElem?_eq_getElem hi] at h
     simp [Marks.empty] at h
 
 theorem gather_ok {db : Array Con} : ∀ {ks m acc kept R}, gather db ks m acc = some (kept, R) →
-    (∀ c ∈ acc, c ∈ db.data) → (∀ k, m.has k = true → ∃ c, nth db k = some c ∧ c ∈ acc) →
-    (∀ c ∈ R, c ∈ db.data) ∧ ∀ k, kept.has k = true → ∃ c, nth db k = some c ∧ c ∈ R
+    (∀ c ∈ acc, c ∈ db.toList) → (∀ k, m.has k = true → ∃ c, nth db k = some c ∧ c ∈ acc) →
+    (∀ c ∈ R, c ∈ db.toList) ∧ ∀ k, kept.has k = true → ∃ c, nth db k = some c ∧ c ∈ R
   | [], m, acc, kept, R, h, ha, hm => by
     cases h
     exact ⟨fun c hc => ha c (List.mem_reverse.mp hc), fun k hk =>
@@ -205,7 +205,7 @@ theorem gather_ok {db : Array Con} : ∀ {ks m acc kept R}, gather db ks m acc =
         | inl g => exact g ▸ nth_mem e
         | inr g => exact ha d g
       · cases Marks.has_set hj with
-        | inl g => exact ⟨c, g ▸ e, List.mem_cons_self _ _⟩
+        | inl g => exact ⟨c, g ▸ e, List.mem_cons_self⟩
         | inr g =>
           have ⟨d, h1, h2⟩ := hm j g
           exact ⟨d, h1, List.mem_cons_of_mem _ h2⟩
@@ -215,7 +215,7 @@ theorem setLits_has {k : Nat} : ∀ {c : Clause} {m : Marks}, (setLits m c).has 
   | [], _, h => .inl h
   | l :: c, m, h => by
     cases setLits_has (c := c) h with
-    | inl h => exact (Marks.has_set h).elim (fun e => .inr ⟨l, List.mem_cons_self _ _, e⟩) .inl
+    | inl h => exact (Marks.has_set h).elim (fun e => .inr ⟨l, List.mem_cons_self, e⟩) .inl
     | inr h => have ⟨x, h1, h2⟩ := h; exact .inr ⟨x, List.mem_cons_of_mem _ h1, h2⟩
 
 theorem dropOk_ok {db kept lits c k R σ} (hk : ∀ k, kept.has k = true → ∃ c, nth db k = some c ∧ c ∈ R)
@@ -304,7 +304,7 @@ theorem range_loop : ∀ (n : Nat) (l : List Nat), Fresh (l.map (· + 1)) → (�
     | inl m =>
       cases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ m) with
       | inl m => exact .inl m
-      | inr e => exact .inr (e ▸ List.mem_cons_self _ _)
+      | inr e => exact .inr (e ▸ List.mem_cons_self)
 
 theorem mem_of_inRange {n v : Nat} (h : inRange n v = true) : v ∈ (List.range n).map (· + 1) := by
   simp only [inRange, Bool.and_eq_true, decide_eq_true_eq] at h
@@ -359,7 +359,7 @@ theorem Rewrite.run_ok {n F p R} (h : Rewrite.run n F p = some R) :
         exact dropAll_ok g2 hR hd (fun j hj => by rw [has_empty] at hj; cases hj) _ this c hci
       · have ⟨d, h1, h2⟩ := g2 _ hk
         have h1 : db[i]? = some d := h1
-        rw [get_data, hx, List.getElem?_append (by simpa using hi), List.getElem?_map, hFi] at h1
+        rw [get_data, hx, List.getElem?_append_left (by simpa using hi), List.getElem?_map, hFi] at h1
         cases h1
         rw [← Clause.eval_con]; exact evalAll_iff.mp hR _ h2
     · intro e

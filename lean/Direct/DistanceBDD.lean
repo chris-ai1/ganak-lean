@@ -36,7 +36,7 @@ def make (v l h : Nat) : M Nat := do
   if l == h then return l
   charge 8
   let s ← get
-  if let some j := s.unique.find? (v,l,h) then return j
+  if let some j := s.unique.get? (v,l,h) then return j
   let j := s.nodes.size
   guard (j < 250000)
   let a := s.nodes[l]!
@@ -51,7 +51,7 @@ def make (v l h : Nat) : M Nat := do
 partial def invert (j : Nat) : M Nat := do
   charge 1
   if j < 2 then return 1-j
-  if let some k := (← get).dual.find? j then return k
+  if let some k := (← get).dual.get? j then return k
   let x := (← get).nodes[j]!
   let k ← make x.level (← invert x.low) (← invert x.high)
   modify fun s => {s with dual := (s.dual.insert j k).insert k j}
@@ -65,7 +65,7 @@ partial def combine (either : Bool) (x y : Nat) : M Nat := do
   if a == 0 then return if either then b else 0
   if a == 1 then return if either then 1 else b
   let key := (either,a,b)
-  if let some j := (← get).memo.find? key then return j
+  if let some j := (← get).memo.get? key then return j
   let p := (← get).nodes[a]!
   let q := (← get).nodes[b]!
   let v := min p.level q.level
@@ -95,7 +95,7 @@ hit branch. The subsequent path calculation certifies the proposal. -/
 def orientation (root : Nat) : M Nat := do
   let nodes := (← get).nodes
   charge (root+1)
-  let mut seen := (mkArray (root+1) false).set! root true
+  let mut seen := (Array.replicate (root+1) false).set! root true
   let mut center := 0
   let mut fixed := 0
   for k in [:root-1] do

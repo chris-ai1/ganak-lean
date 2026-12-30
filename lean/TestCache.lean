@@ -12,7 +12,7 @@ def main : IO Unit := do
   let s := Cache.insertKey { maxEntries := 2 } a Search.one 7
   let s := Cache.insertKey s x Search.zero 8
   let (hit,s) := Cache.lookupKey s b
-  unless hit == some Search.one && (s.table.find? b).map (·.node) == some 7 do
+  unless hit == some Search.one && (s.table.get? b).map (·.node) == some 7 do
     throw (IO.userError "hash collision or node mismatch")
   let s := Cache.insertKey s y Search.one
   unless s.evictions == 1 && s.table.contains a && !s.table.contains x do

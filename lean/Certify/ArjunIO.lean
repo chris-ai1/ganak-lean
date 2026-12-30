@@ -30,7 +30,7 @@ structure Result where
 
 def lineOf (b : ByteArray) (i : Nat) : Nat := (b.extract 0 i).foldl (fun n c => if c = 10 then n + 1 else n) 1
 
-def isProofFile (b : ByteArray) : Bool := (b.extract 0 6).data == "arjun ".toUTF8.data
+def isProofFile (b : ByteArray) : Bool := (b.extract 0 6).toList == "arjun ".toUTF8.toList
 
 def readHeader (b : ByteArray) : Parse Nat := do
   if !isProofFile b then .error "not a proof from arjun --certify"
@@ -201,7 +201,7 @@ def detIO (tell : String → Nat → IO Unit) (part : String) {n F} (hF : inRang
   let t1 ← IO.monoMsNow
   let gones := ofList gone
   let name := fun k => s!"that variable {gones.getD ((k - 1) / 2) 0} is determined by the others"
-  match hc : covers name r.db.1 1 r.m ((missing n small big).bind (equal n)) ids with
+  match hc : covers name r.db.1 1 r.m ((missing n small big).flatMap (equal n)) ids with
   | some e => return fail part s!"line {lineOf b r.i}: {e}"
   | none => return .ok (j, gone.length, { r.s with ms := t1 - t0 }, (← IO.monoMsNow) - t1, ⟨change_ok hF hc⟩)
 
@@ -248,7 +248,7 @@ partial def readClasses (n : Nat) (b : ByteArray) (i : Nat) (cls : Array Nat) (r
   for v in vs do
     if v > n then .error s!"line {lineOf b i}: there is no variable {v}"
     if cls.getD v 0 ≠ 0 then .error s!"line {lineOf b i}: variable {v} is there twice"
-    cls := cls.setD v reps.size
+    cls := cls.setIfInBounds v reps.size
   readClasses n b j cls (reps.push x)
 
 /-- The `f` lines: variables that are free. -/
@@ -256,7 +256,7 @@ def freeIO (tell : String → Nat → IO Unit) {n P F} (b : ByteArray) (i : Nat)
     IO (Except String (Nat × Changes n P F)) := do
   let part := "free variables"
   let t0 ← IO.monoMsNow
-  let (a, reps, i) ← match readClasses n b i (mkArray (n + 1) 0) #[0] with
+  let (a, reps, i) ← match readClasses n b i (Array.replicate (n + 1) 0) #[0] with
     | .error e => return fail part e
     | .ok r => pure r
   match hw : wrongClass n c.now (classOf n a) (firstOf reps) with

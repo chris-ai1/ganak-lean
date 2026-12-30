@@ -25,7 +25,7 @@ deriving Inhabited
 def frequencies (rs : Rows) : HashMap Int Nat := Id.run do
   let mut freq : HashMap Int Nat := {}
   for row in rs do
-    for x in row do freq := freq.insert x (freq.findD x 0+1)
+    for x in row do freq := freq.insert x (freq.getD x 0+1)
   return freq
 
 def candidates (rs : Rows) (freq : HashMap Int Nat) (threshold width : Nat) :
@@ -34,7 +34,7 @@ def candidates (rs : Rows) (freq : HashMap Int Nat) (threshold width : Nat) :
   let mut links := #[]
   let mut other := []
   for r in rs do
-    if r.length < width || !r.all (fun x => freq.findD x 0 == 1 && freq.findD (-x) 0 ≥ threshold) then
+    if r.length < width || !r.all (fun x => freq.getD x 0 == 1 && freq.getD (-x) 0 ≥ threshold) then
       other := r :: other
       continue
     let mut group := #[]
@@ -52,7 +52,7 @@ def candidates (rs : Rows) (freq : HashMap Int Nat) (threshold width : Nat) :
     let mut site := none
     let mut guardRow := []
     for x in r do
-      if let some s := sites.find? x.natAbs then
+      if let some s := sites.get? x.natAbs then
         guard (x == -s.lit && site.isNone)
         site := some s
       else guardRow := x :: guardRow
@@ -84,8 +84,8 @@ def plan (n : Nat) (cfg : Config) (sys : System) : Option Plan := do
   let inc := incidence allRows
   let parts := components cfg allRows.toArray inc
   let mut layers : Array Layer := #[{ block := { vars := #[], rows := [] } }]
-  let mut bits := mkArray (n+1) 0
-  let mut owner := mkArray (n+1) 0
+  let mut bits := Array.replicate (n+1) 0
+  let mut owner := Array.replicate (n+1) 0
   for part in parts do
     let vs := part.vars.toArray
     guard (vs.size ≤ 64)
@@ -98,7 +98,7 @@ def plan (n : Nat) (cfg : Config) (sys : System) : Option Plan := do
   let mut free := []
   for v in [1:n+1] do
     if owner[v]! == 0 && !sys.sites.contains v then free := v :: free
-  let mut ends := mkArray sys.links.size 0
+  let mut ends := Array.replicate sys.links.size 0
   for r in sys.privateRows do
     let x :: _ := r | none
     let j := owner[x.natAbs]!

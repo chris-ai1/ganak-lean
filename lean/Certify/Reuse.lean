@@ -27,7 +27,7 @@ def pairsBy (acc : List (List α)) : List (List α) → List (List α)
 def roundsBy : Nat → List (List α) → List α
   | _, [] => []
   | _, [v] => v
-  | 0, vs => vs.join
+  | 0, vs => vs.flatten
   | k + 1, vs => roundsBy k (pairsBy le [] vs)
 
 def sortOrd (l : List α) : List α := roundsBy le 64 (l.map fun x => [x])
@@ -120,11 +120,11 @@ theorem mem_mergeOrd {β} {x : β} (le : β → β → Bool) (acc v w : List β)
     · rintro (h | (h | h) | h | h) <;> simp [h]
 
 theorem mem_pairsBy {β} {x : β} (le : β → β → Bool) : ∀ (vs acc : List (List β)),
-    x ∈ (pairsBy le acc vs).join ↔ x ∈ acc.join ∨ x ∈ vs.join
+    x ∈ (pairsBy le acc vs).flatten ↔ x ∈ acc.flatten ∨ x ∈ vs.flatten
   | [], acc => by unfold pairsBy; simp
   | [v], acc => by
     unfold pairsBy
-    simp only [List.mem_join, mem_reverseAux]
+    simp only [List.mem_flatten, mem_reverseAux]
     constructor
     · rintro ⟨l, h | h, hx⟩
       · exact .inl ⟨l, h, hx⟩
@@ -135,13 +135,13 @@ theorem mem_pairsBy {β} {x : β} (le : β → β → Bool) : ∀ (vs acc : List
   | v :: w :: vs, acc => by
     unfold pairsBy
     rw [mem_pairsBy le vs]
-    simp only [List.join_cons, List.mem_append, mem_mergeOrd, List.not_mem_nil, false_or]
+    simp only [List.flatten_cons, List.mem_append, mem_mergeOrd, List.not_mem_nil, false_or]
     constructor
     · rintro (((h | h) | h) | h) <;> simp [h]
     · rintro (h | h | h | h) <;> simp [h]
 
 theorem mem_roundsBy {β} {x : β} (le : β → β → Bool) : ∀ (k : Nat) (vs : List (List β)),
-    x ∈ roundsBy le k vs ↔ x ∈ vs.join
+    x ∈ roundsBy le k vs ↔ x ∈ vs.flatten
   | 0, [] | _ + 1, [] => by simp [roundsBy]
   | 0, [v] | _ + 1, [v] => by simp [roundsBy]
   | 0, _ :: _ :: _ => Iff.rfl
@@ -149,7 +149,7 @@ theorem mem_roundsBy {β} {x : β} (le : β → β → Bool) : ∀ (k : Nat) (vs
     show x ∈ roundsBy le k (pairsBy le [] (v :: w :: vs)) ↔ _
     rw [mem_roundsBy le k, mem_pairsBy]; simp
 
-theorem join_single {β} : ∀ l : List β, (l.map fun x => [x]).join = l
+theorem join_single {β} : ∀ l : List β, (l.map fun x => [x]).flatten = l
   | [] => rfl
   | x :: l => congrArg (x :: ·) (join_single l)
 
@@ -165,7 +165,7 @@ theorem mem_dropRep {β} [DecidableEq β] {x : β} : ∀ (l acc : List β), x �
       have hy : y ∈ acc := by
         cases acc with
         | nil => cases h
-        | cons z acc => cases h; exact List.mem_cons_self _ _
+        | cons z acc => cases h; exact List.mem_cons_self
       rw [mem_dropRep l acc, List.mem_cons]
       constructor
       · rintro (h | h) <;> simp [h]
@@ -205,7 +205,7 @@ theorem Con.eval_ordered (c : Con) (σ : Assign) : c.ordered.eval σ = c.eval σ
   constructor
   · rintro ⟨g, hg, e⟩
     rw [Con.ordered, mem_dropRep, mem_sortOrd] at hg
-    obtain ⟨f, hf, rfl⟩ := List.mem_map.mp (hg.resolve_left (List.not_mem_nil g))
+    obtain ⟨f, hf, rfl⟩ := List.mem_map.mp (hg.resolve_left (List.not_mem_nil))
     exact ⟨f, hf, (key f).symm.trans e⟩
   · rintro ⟨f, hf, e⟩
     refine ⟨⟨sortNat f.vars, f.flip⟩, ?_, (key f).trans e⟩
@@ -223,7 +223,7 @@ theorem eval_canon (R : List Con) (σ : Assign) : evalAll (canon R) σ = evalAll
     exact .inr (List.mem_map.mpr ⟨c, hc, rfl⟩)
   · intro h d hd
     rw [canon, mem_dropRep, mem_sortOrd] at hd
-    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp (hd.resolve_left (List.not_mem_nil d))
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp (hd.resolve_left (List.not_mem_nil))
     rw [Con.eval_ordered]; exact h c hc
 
 /-! ### Renaming keeps the count -/
@@ -236,7 +236,7 @@ theorem count_rename {ρ : Nat → Nat} {fl : Nat → Bool} {g : Assign → Bool
     count (V.map ρ) (fun τ => g (pull ρ fl τ)) σ = count V g (pull ρ fl σ)
   | [], _, _ => rfl
   | v :: V, σ, hV => by
-    have hv := hV v (List.mem_cons_self _ _)
+    have hv := hV v (List.mem_cons_self)
     have step : ∀ b, count (V.map ρ) (fun τ => g (pull ρ fl τ)) (upd σ (ρ v) b) =
         count V g (upd (pull ρ fl σ) v (xor b (fl v))) := fun b => by
       rw [count_rename hg inj V _ fun w m => hV w (List.mem_cons_of_mem _ m)]
@@ -267,7 +267,7 @@ theorem Fresh.perm {V W : List Nat} (p : Perm V W) : Fresh V → Fresh W := by
     rintro ⟨h1, h2, h3⟩
     refine ⟨fun m => ?_, fun m => h1 (List.mem_cons_of_mem _ m), h3⟩
     cases List.mem_cons.mp m with
-    | inl e => exact h1 (e ▸ List.mem_cons_self _ _)
+    | inl e => exact h1 (e ▸ List.mem_cons_self)
     | inr m => exact h2 m
   | trans _ _ h1 h2 => exact fun h => h2 (h1 h)
 
@@ -278,10 +278,10 @@ theorem Fresh.inj {ρ : Nat → Nat} : ∀ {U : List Nat}, Fresh (U.map ρ) → 
     | inl a =>
       cases List.mem_cons.mp hw with
       | inl b => rw [a, b]
-      | inr b => subst a; exact absurd (e ▸ List.mem_map_of_mem ρ b) h.1
+      | inr b => subst a; exact absurd (e ▸ List.mem_map_of_mem (f := ρ) b) h.1
     | inr a =>
       cases List.mem_cons.mp hw with
-      | inl b => subst b; exact absurd (e ▸ List.mem_map_of_mem ρ a) h.1
+      | inl b => subst b; exact absurd (e ▸ List.mem_map_of_mem (f := ρ) a) h.1
       | inr b => exact Fresh.inj h.2 v a w b e
 
 theorem Form.eval_rename (a : Array Lit) (f : Form) (σ : Assign) :

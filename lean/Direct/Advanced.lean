@@ -13,8 +13,8 @@ def graph (cs : Array (List Int)) : Graph := Id.run do
   let mut g : Graph := {}
   for j in [:cs.size] do
     let [a,b] := cs[j]! | continue
-    g := g.insert (-a) ((b,j) :: g.findD (-a) [])
-    g := g.insert (-b) ((a,j) :: g.findD (-b) [])
+    g := g.insert (-a) ((b,j) :: g.getD (-a) [])
+    g := g.insert (-b) ((a,j) :: g.getD (-b) [])
   return g
 
 def reach (g : Graph) (x : Int) (removed : Array Bool) (skip budget : Nat) :
@@ -25,7 +25,7 @@ def reach (g : Graph) (x : Int) (removed : Array Bool) (skip budget : Nat) :
   let mut used := 0
   for k in [:budget] do
     if k == q.size then break
-    for (y,j) in g.findD q[k]! [] do
+    for (y,j) in g.getD q[k]! [] do
       if used ≥ budget then return (seen,used)
       used := used+1
       if j == skip || removed.getD j false || seen.contains y then continue
@@ -46,7 +46,7 @@ def resolve (rows : Rows) (budget : Nat) : Rows × Nat := Id.run do
     if c.length > 3 then continue
     for x in c do
       let tail := c.erase x
-      for other in index.findD (-x) [] do
+      for other in index.getD (-x) [] do
         if used+8 > budget || extra.size ≥ 2048 then return (extra.toList,used)
         used := used+8
         if other.any (fun y => tail.contains (-y)) then continue
@@ -58,7 +58,7 @@ def resolve (rows : Rows) (budget : Nat) : Rows × Nat := Id.run do
         if a == -b || known.contains (key a b) then continue
         known := known.insert (key a b) ()
         extra := extra.push r
-      index := index.insert x (tail :: index.findD x [])
+      index := index.insert x (tail :: index.getD x [])
   return (extra.toList,used)
 
 def hyper (rows : Rows) (budget : Nat) : Rows × Nat := Id.run do
@@ -71,13 +71,13 @@ def hyper (rows : Rows) (budget : Nat) : Rows × Nat := Id.run do
   for c in rows do
     if let [a,b] := c then known := known.insert (key a b) ()
     if c.length ≥ 3 && c.length ≤ 12 then
-      for a in c do index := index.insert (-a) (c :: index.findD (-a) [])
+      for a in c do index := index.insert (-a) (c :: index.getD (-a) [])
   for (x,_) in g.toList do
     if used ≥ budget || added.size ≥ 2048 then break
     let (seen,cost) := reach g x #[] cs.size (min 512 (budget-used))
     used := used + cost
     for (a,_) in seen.toList do
-      for c in index.findD a [] do
+      for c in index.getD a [] do
         if used+c.length > budget || added.size ≥ 2048 then return (added.toList,used)
         used := used+c.length
         let r := c.filter (fun y => !seen.contains (-y))
@@ -96,7 +96,7 @@ For a longer clause, x → y makes x redundant in (x ∨ y ∨ ...). -/
 def reduce (p : Preprocess.Result) (limit : Nat) : Preprocess.Result := Id.run do
   let cs := p.rows.foldl Array.push #[]
   let g := graph cs
-  let mut removed := mkArray cs.size false
+  let mut removed := Array.replicate cs.size false
   let mut used := p.used
   let mut stats := p.stats
   let mut out := #[]
@@ -161,7 +161,7 @@ private def tryClause (cs : Array (Option (List Int))) (occ : Occurrences)
       if trail.contains a then continue
       if trail.contains (-a) then return (none,left)
       trail := trail.insert a ()
-      for j in occ.findD (-a) [] do
+      for j in occ.getD (-a) [] do
         guard (left > 0)
         left := left-1
         if j == skip then continue
@@ -196,7 +196,7 @@ def asymmetric (p : Preprocess.Result) (fuel : Nat) : Preprocess.Result := Id.ru
   for c in p.rows do
     if c.isEmpty then return { p with rows := [[]], used := p.used+setup }
     if let [x] := c then roots := x :: roots
-    for x in c do occ := occ.insert x (cs.size :: occ.findD x [])
+    for x in c do occ := occ.insert x (cs.size :: occ.getD x [])
     cs := cs.push (some c)
   let mut stats := p.stats
   let mut used := p.used+setup

@@ -59,7 +59,7 @@ theorem unproject_ok {n : Nat} {P : Nat → Bool} {F F' : Cnf} {steps : List Hid
     have hp := List.all_eq_true.mp ((Bool.and_eq_true _ _).mp hp).2
     show count ((Hide.vars n).filter P) (existsOver ((Hide.vars n).filter (!P ·)) F.eval) _ = _
     rw [List.filter_eq_self.mpr hp, show (Hide.vars n).filter (!P ·) = [] from
-      List.filter_eq_nil.mpr fun v m => by simp [hp v m]]
+      List.filter_eq_nil_iff.mpr fun v m => by simp [hp v m]]
     rfl
   · exact Hide.run_ok h
 

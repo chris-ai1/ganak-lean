@@ -45,7 +45,7 @@ def forceRow (mask : Nat) (row : Row) (pos neg : Array Nat) :
 def evaluate (mask : Nat) (known : Array Bool) (rows : CNF) (inputs : Array Row)
     (output : Row) (init : Array Nat) (args : List (List Nat)) : Diagram.M (List Nat) := do
   guard (args.length == inputs.size)
-  let mut yes := mkArray init.size 0
+  let mut yes := Array.replicate init.size 0
   let mut no := yes
   for v in [:known.size] do
     if known[v]! then

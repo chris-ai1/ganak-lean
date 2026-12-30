@@ -92,8 +92,8 @@ structure Block where
 deriving Inhabited
 
 def blocks (cfg : Config) (rows : Array (List Int)) (s : Split) : Array Block := Id.run do
-  let mut out : Array Block := mkArray s.owner.size {boundary := mkArray s.cuts.length {}}
-  let mut bit := mkArray s.owner.size 0
+  let mut out : Array Block := Array.replicate s.owner.size {boundary := Array.replicate s.cuts.length {}}
+  let mut bit := Array.replicate s.owner.size 0
   for shown in [false,true] do
     for v in [1:s.owner.size] do
       if inProj cfg.shown v != shown then continue
@@ -103,7 +103,7 @@ def blocks (cfg : Config) (rows : Array (List Int)) (s : Split) : Array Block :=
       out := out.set! j {b with vars := b.vars.push v, hidden := b.hidden + if shown then 0 else 1}
   for j in [:rows.size] do
     let c := rows[j]!
-    let k := ((s.cuts.toArray.indexOf? j).map Fin.val).getD s.cuts.length
+    let k := ((s.cuts.toArray.finIdxOf? j).map Fin.val).getD s.cuts.length
     if k < s.cuts.length then
       for x in c do
         let v := x.natAbs
@@ -130,7 +130,7 @@ structure Hist where
   images : HashMap Family Counts := {}
 
 def Hist.add (h : Hist) (f : Family) (a : Counts) : Hist :=
-  {h with images := h.images.insert f (branches true (h.images.findD f zero) a)}
+  {h with images := h.images.insert f (branches true (h.images.getD f zero) a)}
 
 def histogram (cfg : Config) (b : Block) : Hist := Id.run do
   let mut hist : Hist := {}
@@ -142,7 +142,7 @@ def histogram (cfg : Config) (b : Block) : Hist := Id.run do
       let mut mask := 0
       for j in [:b.boundary.size] do
         if b.boundary[j]!.hit bits then mask := mask + 2^j
-      hist := {hist with full := hist.full.insert mask (1+hist.full.findD mask 0)}
+      hist := {hist with full := hist.full.insert mask (1+hist.full.getD mask 0)}
       f := addMask f mask
     if f.isEmpty then continue
     let mut w := Gauss.one
@@ -157,7 +157,7 @@ def combine (a b : Hist) : Hist := Id.run do
   for (x,n) in a.full.toList do
     for (y,m) in b.full.toList do
       let k := x ||| y
-      h := {h with full := h.full.insert k (h.full.findD k 0 + n*m)}
+      h := {h with full := h.full.insert k (h.full.getD k 0 + n*m)}
   for (x,n) in a.images.toList do
     for (y,m) in b.images.toList do
       h := h.add (join x y) (product n m)
@@ -204,9 +204,9 @@ def solve (i : Input) (fuel width : Nat) : Option (Answer × String) := do
     peak := max peak h.images.size
     if h.full.isEmpty then break
   let target := 2^k-1
-  let z := h.images.findD [target] zero
+  let z := h.images.getD [target] zero
   let scale := (i.weights.map (·.scale)).getD Gauss.one
-  let ans := (⟨h.full.findD target 0,z.visible,scale*z.mass,den⟩ : Answer)
+  let ans := (⟨h.full.getD target 0,z.visible,scale*z.mass,den⟩ : Answer)
   return (ans,s!"separator cuts={k} blocks={bs.size} width={largest} trials={s.trials} families={peak} work={fuel-left}")
 
 /-- Some long cut clauses have been encoded as binary trees of OR

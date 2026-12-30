@@ -38,11 +38,11 @@ def localize (cfg : Config) (p : Part) (bridge : List Int) : Local := Id.run do
     num := num.push (hi,lo)
     if hi != Gauss.one || lo != Gauss.one then weighted := true
   let n := num.size-1
-  let litOf := fun x : Int => (⟨ids.findD x.natAbs 0,decide (x>0)⟩ : Lit)
+  let litOf := fun x : Int => (⟨ids.getD x.natAbs 0,decide (x>0)⟩ : Lit)
   let cnf := p.rows.map (fun r => r.map litOf)
   let trigger := (bridge.filter (fun x => ids.contains x.natAbs)).map litOf
   let proj := if visible.size == n then none else some visible.toList
-  let weights := if weighted then some ({num, den := mkArray num.size 1} : Weighting) else none
+  let weights := if weighted then some ({num, den := Array.replicate num.size 1} : Weighting) else none
   return ⟨{vars := n,cnf,proj,weights},trigger⟩
 
 def count (solve : Solver) (i : Input) (fuel : Nat) : Option Counts := do
@@ -73,10 +73,10 @@ def split (cfg : Config) (other : Rows) (bridge : List Int) : Option Split := do
     if !ids.contains v then
       ids := ids.insert v parts.size
       parts := parts.push ⟨[],[v],v⟩
-  let mut triggers : Array (List Int) := mkArray parts.size []
+  let mut triggers : Array (List Int) := Array.replicate parts.size []
   let mut hits := 0
   for x in bridge do
-    let j := ids.findD x.natAbs 0
+    let j := ids.getD x.natAbs 0
     let xs := triggers[j]!
     if xs.isEmpty then hits := hits+1
     triggers := triggers.set! j (x :: xs)
@@ -131,7 +131,7 @@ def measured (i : Input) (fuel : Nat) (solve : Solver) : Option Result := do
     if price > left/2 then break
     left := left-price
     let j := candidates[k]!.1
-    let some bridge := rows.get? j | continue
+    let some bridge := rows[j]? | continue
     let mut other := #[]
     let mut pos := 0
     for c in rows do

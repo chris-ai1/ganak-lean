@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: MIT
-import Lean.Data.Rat
 import Direct.Input
 import Direct.Shared
 
@@ -12,10 +11,10 @@ abbrev Poly := HashMap Powers Rat
 abbrev Prices := HashMap Int Poly
 
 def put (p : Poly) (k : Powers) (a : Rat) : Poly :=
-  let v := a+p.findD k (mkRat 0 1)
+  let v := a+p.getD k (mkRat 0 1)
   if v.num == 0 then p.erase k else p.insert k v
 
-def unit (n : Nat) : Poly := ({} : Poly).insert (mkArray n 0) (mkRat 1 1)
+def unit (n : Nat) : Poly := ({} : Poly).insert (Array.replicate n 0) (mkRat 1 1)
 
 def plus (p q : Poly) : Poly := q.fold put p
 
@@ -32,25 +31,25 @@ def times (p q : Poly) : Option Poly := do
 
 def factor (p : Powers) (s : String) (laurent : Bool) : Option Powers := do
   guard (s.startsWith (if laurent then "z" else "x"))
-  let name :: rest := (s.drop 1).splitOn "^" | none
+  let name :: rest := (s.drop 1).toString.splitOn "^" | none
   let j ← name.toNat?
   guard (j < p.size && rest.length ≤ 1)
   let raw := rest.headD "1"
-  let t := if raw.startsWith "(" && raw.endsWith ")" then (raw.drop 1).dropRight 1 else raw
+  let t := if raw.startsWith "(" && raw.endsWith ")" then ((raw.drop 1).dropEnd 1).toString else raw
   let e ← t.toInt?
   guard (laurent || e ≥ 0)
   return p.modify j (·+e)
 
 def parseTerm (n : Nat) (s : String) (laurent : Bool) : Option (Powers × Rat) := do
   let neg := s.startsWith "-"
-  let body := if neg || s.startsWith "+" then s.drop 1 else s
+  let body := if neg || s.startsWith "+" then (s.drop 1).toString else s
   let mut a := mkRat (if neg then -1 else 1) 1
-  let mut p := mkArray n (0:Int)
+  let mut p := Array.replicate n (0:Int)
   for token in body.splitOn "*" do
     if token.startsWith "z" || token.startsWith "x" then
       p ← factor p token laurent
     else
-      let .ok (u,d,[]) := fraction token.data | none
+      let .ok (u,d,[]) := fraction token.toList | none
       a := a * mkRat u d
   return (p,a)
 
@@ -59,7 +58,7 @@ def parseWeight (n : Nat) (s : String) (laurent : Bool) : Option Poly := do
   let mut out : Poly := {}
   let mut t := ""
   let mut prev := ' '
-  for c in s.data do
+  for c in s.toList do
     if (c == '+' || c == '-') && !t.isEmpty && !['^','(','e','E'].contains prev then
       let (k,a) ← parseTerm n t laurent
       out := put out k a
@@ -103,7 +102,7 @@ def read (src : String) (n : Nat) (laurent : Bool) : Option (Input × Prices × 
 
 def evaluate (i : Input) (g : BDNNF.Circuit) (prices : Prices) (scale one : Poly) : Option Poly := do
   let shown := i.shown
-  let lit := fun x : Int => if inProj shown x.natAbs then prices.findD x one else one
+  let lit := fun x : Int => if inProj shown x.natAbs then prices.getD x one else one
   let mut values := #[( {} : Poly),one]
   let mut size := 0
   for node in g.nodes do

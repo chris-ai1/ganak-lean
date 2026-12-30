@@ -46,7 +46,7 @@ def touch : List Nat → Array Nat → List Nat → Array Nat × List Nat
   | [], left, q => (left, q)
   | j :: js, left, q =>
     let n := left.getD j 0
-    touch js (left.setD j (n - 1)) (if n ≤ 2 then j :: q else q)
+    touch js (left.setIfInBounds j (n - 1)) (if n ≤ 2 then j :: q else q)
 
 /-- None if a constraint becomes false. -/
 def search (A : Array Con) (occ : Array (List Nat)) : (fuel : Nat) → List Nat → Array Nat → Vals → Option Vals
@@ -60,7 +60,7 @@ def search (A : Array Con) (occ : Array (List Nat)) : (fuel : Nat) → List Nat 
       | some [] => none
       | some [⟨[x], flip⟩] =>
         let (left, q) := touch (occ.getD x []) left q
-        search A occ n q left (a.setD x (some !flip))
+        search A occ n q left (a.setIfInBounds x (some !flip))
       | _ => search A occ n q left a
 
 /-- `left` has the number of unknown variables of each constraint, `rep` whether it has one twice. -/
@@ -80,31 +80,31 @@ def indexRow (i : Nat) : List Nat → Array (List Nat) → Array Nat → Nat →
     if seen then indexRow i vs occ last n true
     else
       let l := occ.getD v []
-      indexRow i vs (occ.setD v (i :: l)) (last.setD v (i + 1)) (n + 1) r
+      indexRow i vs (occ.setIfInBounds v (i :: l)) (last.setIfInBounds v (i + 1)) (n + 1) r
 
 def index : Nat → List Con → Index → Index
   | _, [], s => s
   | i, c :: R, ⟨occ, last, left, rep, queue, total⟩ =>
-    let (occ, last, n, r) := indexRow i (c.bind Form.vars) occ last 0 false
+    let (occ, last, n, r) := indexRow i (c.flatMap Form.vars) occ last 0 false
     index (i + 1) R ⟨occ, last, left.push n, rep.push r, if n ≤ 1 then i :: queue else queue, total + n + 1⟩
 
 def run (V : List Nat) (R : List Con) : Option (List Nat × List Con) :=
   let size := V.foldl max 0 + 1
-  let s := index 0 R ⟨mkArray size [], mkArray size 0, #[], #[], [], 1⟩
-  match search (ofList R) s.occ s.total s.queue s.left (mkArray size none) with
+  let s := index 0 R ⟨Array.replicate size [], Array.replicate size 0, #[], #[], [], 1⟩
+  match search (ofList R) s.occ s.total s.queue s.left (Array.replicate size none) with
   | none => some (V, [[]])
   | some a => some (V.filter fun v => !(val a v).isSome, reduceAll a s.rep 0 [] R)
 
 /-! ### Values -/
 
-theorem val_empty (n x : Nat) : val (mkArray n none) x = none := by
+theorem val_empty (n x : Nat) : val (Array.replicate n none) x = none := by
   unfold val Array.getD; split
-  · exact Array.getElem_mkArray n none _
+  · exact Array.getElem_replicate _
   · rfl
 
-theorem val_setD {a : Vals} {x y : Nat} {o : Option Bool} {b : Bool} (h : val (a.setD x o) y = some b) :
+theorem val_setD {a : Vals} {x y : Nat} {o : Option Bool} {b : Bool} (h : val (a.setIfInBounds x o) y = some b) :
     (y = x ∧ o = some b) ∨ val a y = some b := by
-  unfold Array.setD at h
+  unfold Array.setIfInBounds at h
   split at h
   · rename_i hx
     unfold val Array.getD at *
@@ -112,7 +112,7 @@ theorem val_setD {a : Vals} {x y : Nat} {o : Option Bool} {b : Bool} (h : val (a
     · rename_i hy
       rw [Array.size_set] at hy
       rw [dif_pos hy]
-      have := Array.get_set a ⟨x, hx⟩ y hy o
+      have := Array.getElem_set hx (v := o) (j := y) (by rw [Array.size_set]; exact hy)
       by_cases e : x = y
       · rw [if_pos e] at this; exact .inl ⟨e.symm, this.symm.trans h⟩
       · rw [if_neg e] at this; exact .inr (this.symm.trans h)
@@ -203,7 +203,7 @@ theorem quick_mem {a : Vals} {g : Form} : ∀ {c acc d : Con}, quick a acc c = s
       | inr h => exact .inr (up h)
       | inl h =>
         cases List.mem_cons.mp h with
-        | inl e => exact .inr ⟨f, List.mem_cons_self _ _, e⟩
+        | inl e => exact .inr ⟨f, List.mem_cons_self, e⟩
         | inr h => exact .inl h
 
 theorem reduce_eval {a : Vals} {σ : Assign} (h : Agree a σ) (r : Bool) (c : Con) :
@@ -218,9 +218,9 @@ theorem reduce_mem {a : Vals} {r : Bool} {c d : Con} {g : Form} {z : Nat} (h : r
   have key : ∃ f ∈ c, g = put a f := by
     unfold reduce at h
     split at h
-    · obtain ⟨f, hf, e⟩ := List.mem_map.mp ((norm_mem h hg).resolve_left (List.not_mem_nil _))
+    · obtain ⟨f, hf, e⟩ := List.mem_map.mp ((norm_mem h hg).resolve_left (List.not_mem_nil))
       exact ⟨f, hf, e.symm⟩
-    · exact (quick_mem h hg).resolve_left (List.not_mem_nil _)
+    · exact (quick_mem h hg).resolve_left (List.not_mem_nil)
   obtain ⟨f, hf, e⟩ := key
   subst e
   exact ⟨⟨f, hf, (put_mem hz).1⟩, (put_mem hz).2⟩
@@ -258,7 +258,7 @@ theorem reduceAll_mem {a : Vals} {rep : Array Bool} {d : Con} : ∀ {R acc : Lis
       | inr h => exact .inr (up h)
       | inl h =>
         cases List.mem_cons.mp h with
-        | inl e => exact .inr ⟨c, List.mem_cons_self _ _, _, e ▸ hd⟩
+        | inl e => exact .inr ⟨c, List.mem_cons_self, _, e ▸ hd⟩
         | inr h => exact .inl h
     · exact (reduceAll_mem h).imp_right up
 
@@ -283,7 +283,7 @@ theorem search_ok {V : List Nat} {R : List Con} {occ : Array (List Nat)} (ho : O
     · exact search_ok ho ha
     · rename_i c hc
       have hc : c ∈ R := by
-        rw [ofList_eq, Array.getElem?_eq_data_get?] at hc; exact mem_get (i := i) (by simpa using hc)
+        rw [ofList_eq, ← Array.getElem?_toList] at hc; exact mem_get (i := i) (by simpa using hc)
       have ev : ∀ σ, evalAll R σ = true → optEval σ (reduce a true c) = true := fun σ h => by
         rw [reduce_eval (ha.agree σ h)]; exact evalAll_iff.mp h c hc
       split
@@ -308,7 +308,7 @@ theorem search_ok {V : List Nat} {R : List Con} {occ : Array (List Nat)} (ho : O
           | inr hy => exact ha.known y b hy
           | inl hy =>
             obtain ⟨rfl, _⟩ := hy
-            obtain ⟨⟨f, hf, hv⟩, _⟩ := reduce_mem e (List.mem_cons_self _ _) (List.mem_cons_self _ _)
+            obtain ⟨⟨f, hf, hv⟩, _⟩ := reduce_mem e (List.mem_cons_self) (List.mem_cons_self)
             exact ho c hc f hf _ hv
       · exact search_ok ho ha
 
@@ -325,7 +325,7 @@ theorem run_ok {V V' : List Nat} {R R' : List Con} (h : run V R = some (V', R'))
   unfold run at h
   simp only at h
   generalize index 0 R _ = s at h
-  have start : Implied V R (mkArray (V.foldl max 0 + 1) none) :=
+  have start : Implied V R (Array.replicate (V.foldl max 0 + 1) none) :=
     ⟨fun _ _ x b h => (by rw [val_empty] at h; cases h), fun x b h => (by rw [val_empty] at h; cases h)⟩
   have hs := search_ok (occ := s.occ) ho (fuel := s.total) (q := s.queue) (left := s.left) start
   split at h
@@ -340,7 +340,7 @@ theorem run_ok {V V' : List Nat} {R R' : List Con} (h : run V R = some (V', R'))
     have hs : Implied V R a := hs
     cases h
     have mem : ∀ c ∈ reduceAll a s.rep 0 [] R, ∀ f ∈ c, ∀ v ∈ f.vars, v ∈ V ∧ val a v = none := fun c hc f hf v hv => by
-      obtain ⟨d, hd, r, hr⟩ := (reduceAll_mem hc).resolve_left (List.not_mem_nil _)
+      obtain ⟨d, hd, r, hr⟩ := (reduceAll_mem hc).resolve_left (List.not_mem_nil)
       obtain ⟨⟨g, hg, hm⟩, hn⟩ := reduce_mem hr hf hv
       exact ⟨ho d hd g hg v hm, hn⟩
     have isv : ∀ x, x ∈ V.filter (fun v => (val a v).isSome) → ∃ b, val a x = some b := fun x m =>

@@ -44,7 +44,7 @@ def main : IO Unit := do
       if d > 4 then continue
       let g := (Array.range q).map fun i =>
         ((mask <<< i) ||| (mask >>> (q-i))) &&& full q
-      let want := brute g (mkArray d 0) 0 0 g[0]!
+      let want := brute g (Array.replicate d 0) 0 0 g[0]!
       let some (z,w) := (plain g).run {left := 10000000} | throw <| IO.userError "declined"
       let some (u,_) := (plain g.reverse).run w | throw <| IO.userError "declined reversed"
       unless z == want && u == want do throw <| IO.userError s!"{g} got {z}, {u} vs {want}"

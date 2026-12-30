@@ -15,8 +15,8 @@ inputs that lose their last occurrence remain counted as free variables. -/
 def peel (n : Nat) (rs : CNF) (protect : Array Bool) (fuel : Nat) :
     Option (CNF × Nat × Nat) := do
   let idx := indexRows n rs
-  let mut removed := mkArray rs.size false
-  let mut eliminated := mkArray (n+1) false
+  let mut removed := Array.replicate rs.size false
+  let mut eliminated := Array.replicate (n+1) false
   let mut left := fuel
   let mut free := 0
   for _ in [:min 512 (n+1)] do
@@ -46,7 +46,7 @@ def peel (n : Nat) (rs : CNF) (protect : Array Bool) (fuel : Nat) :
 diagram levels. Opposite endpoint signs are handled explicitly. -/
 def sourcePins (n : Nat) (rows : CNF) (aliases : List Link) :
     Option (List (Link × Option Bool)) := do
-  let mut pin := mkArray (n+1) (none : Option Bool)
+  let mut pin := Array.replicate (n+1) (none : Option Bool)
   for row in rows do
     if let [v] := row then
       let value := decide (v > 0)
@@ -62,9 +62,9 @@ def sourcePins (n : Nat) (rows : CNF) (aliases : List Link) :
 
 def sources (n : Nat) (t : Topology) (w : Wires) :
     Option (Array Bool × Array Bool × Array Nat × Nat × Nat) := do
-  let mut known := mkArray (n+2) false
+  let mut known := Array.replicate (n+2) false
   known := known.set! (n+1) true
-  let mut init := mkArray (n+2) 0
+  let mut init := Array.replicate (n+2) 0
   let mut protect := known
   for port in w.ports do
     for x in port do protect := protect.set! x.natAbs true
@@ -100,19 +100,19 @@ def split (n : Nat) (t : Topology) (w : Wires) (rows : CNF) (known : Array Bool)
     Option (Array CNF) := do
   let ids := t.result :: t.drivers
   let mut extended := rows
-  let mut scopes := mkArray (t.result+1) []
+  let mut scopes := Array.replicate (t.result+1) []
   for i in ids do
-    let scope := (w.ports[i]! ++ (t.args i).bind (fun j => w.ports[j]!)).filter (fun x => !known[x.natAbs]!)
+    let scope := (w.ports[i]! ++ (t.args i).flatMap (fun j => w.ports[j]!)).filter (fun x => !known[x.natAbs]!)
     scopes := scopes.set! i scope
     if !scope.isEmpty then extended := extended.push scope
   let root := roots extended (indexRows n extended) known
-  let mut who := mkArray (n+1) (none : Option Nat)
+  let mut who := Array.replicate (n+1) (none : Option Nat)
   for i in ids do
     if let x :: _ := scopes[i]! then
       let r := root[x.natAbs]!
       guard (who[r]!.isNone)
       who := who.set! r (some i)
-  let mut clauses : Array CNF := mkArray (t.result+1) #[]
+  let mut clauses : Array CNF := Array.replicate (t.result+1) #[]
   for row in rows do
     let r := row.foldl (fun u x => max u root[x.natAbs]!) 0
     let some i := who[r]! | none
@@ -125,12 +125,12 @@ def prepare (n free : Nat) (t : Topology) (w : Wires) (fuel : Nat) : Option (Mac
   let (rows,extra,left) ← peel n dataRows protect fuel
   let clauses ← split n t w rows known
   let ids := t.result :: t.drivers
-  let mut programs := mkArray (t.result+1) (default : Program)
+  let mut programs := Array.replicate (t.result+1) (default : Program)
   let mut budget := left
   let mut blocked := []
   for i in ids do
     let args := t.args i
-    for (k,j) in args.enum do
+    for (j,k) in args.zipIdx do
       for (a,d) in t.blocked do
         if a == j then blocked := (i,k,d) :: blocked
     let inputs := args.toArray.map (fun j => w.ports[j]!)

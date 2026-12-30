@@ -13,7 +13,7 @@ abbrev Graph := Array Adj
 def graph (n : Nat) (rows : Search.Rows) (fuel : Nat) : Option (Graph × Nat) := do
   guard (n ≤ 2000000 && n < fuel)
   let mut left := fuel-n
-  let mut adj : Graph := mkArray (n+1) {}
+  let mut adj : Graph := Array.replicate (n+1) {}
   for row in rows do
     let size := row.length
     guard (size ≤ 65 && size*size+1 ≤ left)
@@ -63,8 +63,8 @@ def eliminate (n : Nat) (rows : Search.Rows) (fuel : Nat) : Option Elimination :
   let mut adj := g
   let mut left := remaining
   let mut queue : Queue := {}
-  let mut keys := mkArray (n+1) ((0,0,0) : Priority)
-  let mut bags := mkArray (n+1) (#[] : Array Nat)
+  let mut keys := Array.replicate (n+1) ((0,0,0) : Priority)
+  let mut bags := Array.replicate (n+1) (#[] : Array Nat)
   let mut order := #[]
   let mut width := 0
   for v in [1:n+1] do
@@ -128,12 +128,12 @@ def decompose (n : Nat) (rows : Search.Rows) (fuel : Nat) : Option Plan := do
   let e ← eliminate n rows fuel
   let m := e.order.size
   guard (m > 0 && 5*m ≤ e.left)
-  let mut pos := mkArray (n+1) m
+  let mut pos := Array.replicate (n+1) m
   for i in [:m] do pos := pos.set! e.order[i]! i
-  let mut parent := mkArray (n+1) 0
-  let mut links := mkArray (n+1) (#[] : Array Nat)
-  let mut sizes := mkArray (n+1) 1
-  let mut biggest := mkArray (n+1) 0
+  let mut parent := Array.replicate (n+1) 0
+  let mut links := Array.replicate (n+1) (#[] : Array Nat)
+  let mut sizes := Array.replicate (n+1) 1
+  let mut biggest := Array.replicate (n+1) 0
   for v in e.order do
     let mut p := 0
     for u in e.bags[v]! do
@@ -144,9 +144,9 @@ def decompose (n : Nat) (rows : Search.Rows) (fuel : Nat) : Option Plan := do
     links := links.modify p (·.push v)
     sizes := sizes.modify p (· + sizes[v]!)
     biggest := biggest.modify p (max sizes[v]!)
-  let mut root := mkArray (n+1) 0
-  let mut center := mkArray (n+1) 0
-  let mut score := mkArray (n+1) (m+1)
+  let mut root := Array.replicate (n+1) 0
+  let mut center := Array.replicate (n+1) 0
+  let mut score := Array.replicate (n+1) (m+1)
   let mut roots := #[]
   for v in e.order.reverse do
     let r := if parent[v]! == 0 then v else root[parent[v]!]!
@@ -156,8 +156,8 @@ def decompose (n : Nat) (rows : Search.Rows) (fuel : Nat) : Option Plan := do
     if s < score[r]! then
       center := center.set! r v
       score := score.set! r s
-  let mut marks := mkArray (n+1) false
-  let mut ranks := mkArray (n+1) 0
+  let mut marks := Array.replicate (n+1) false
+  let mut ranks := Array.replicate (n+1) 0
   let mut largest := 0
   for r in roots do
     largest := max largest score[r]!
@@ -195,7 +195,7 @@ def adaptive (n : Nat) (rows : Search.Rows) (fuel : Nat) : Option (Array Nat × 
   return (p.ranks,weight p)
 
 def bfs (g : Graph) (start : Nat) : Array Nat × Array Nat := Id.run do
-  let mut dist := (mkArray g.size g.size).set! start 0
+  let mut dist := (Array.replicate g.size g.size).set! start 0
   let mut queue := #[start]
   for i in [:g.size] do
     if i ≥ queue.size then break
@@ -216,7 +216,7 @@ def frontier (n : Nat) (rows : Search.Rows) (fuel : Nat) : Option (Array Nat) :=
   let (first,_) := bfs g v
   guard (first.size == inc.size)
   let (queue,dist) := bfs g first[first.size-1]!
-  let mut ranks := mkArray (n+1) 0
+  let mut ranks := Array.replicate (n+1) 0
   let mut layer := 0
   let mut count := 0
   for u in queue do

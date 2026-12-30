@@ -24,7 +24,7 @@ theorem not_all {p : Form → Bool} : ∀ {fs : List Form}, fs.all p = false →
   | [], h => by cases h
   | f :: fs, h => by
     cases e : p f with
-    | false => exact ⟨f, List.mem_cons_self _ _, e⟩
+    | false => exact ⟨f, List.mem_cons_self, e⟩
     | true =>
       rw [List.all_cons, e, Bool.true_and] at h
       obtain ⟨g, m, hg⟩ := not_all h
@@ -38,7 +38,7 @@ theorem define_eval {x : Nat} {σ : Assign} : ∀ {fs : List Form},
   unfold define
   constructor
   · intro h
-    have h1 := h _ (List.mem_cons_self _ _)
+    have h1 := h _ (List.mem_cons_self)
     unfold Con.eval at h1
     rw [List.any_cons, pos_eval, Bool.or_eq_true, List.any_eq_true] at h1
     cases hx : σ x with
@@ -68,7 +68,7 @@ theorem define_eval {x : Nat} {σ : Assign} : ∀ {fs : List Form},
       | false =>
         rw [Bool.false_or, List.any_eq_true]
         obtain ⟨f, mf, hf⟩ := not_all e
-        exact ⟨f.not, List.mem_map_of_mem _ mf, by rw [Form.eval_not, hf]; rfl⟩
+        exact ⟨f.not, List.mem_map_of_mem mf, by rw [Form.eval_not, hf]; rfl⟩
     | inr m =>
       obtain ⟨f, mf, rfl⟩ := List.mem_map.mp m
       show ((pos x).not.eval σ || (f.eval σ || false)) = true
@@ -81,7 +81,7 @@ theorem one_ok {x : Nat} {fs : List Form} {V : List Nat} {R : List Con} (hx : x 
     (hf : Fresh V) (ho : Over V R) : Define.Keeps V R (x :: V) (define x fs ++ R) := by
   refine ⟨⟨hx, hf⟩, fun c m f mf v hv => ?_, fun σ => ?_⟩
   · have px : ∀ {v}, v ∈ (pos x).vars → v ∈ x :: V := fun h => by
-      cases List.mem_singleton.mp h; exact List.mem_cons_self _ _
+      cases List.mem_singleton.mp h; exact List.mem_cons_self
     cases List.mem_append.mp m with
     | inr m => exact List.mem_cons_of_mem _ (ho c m f mf v hv)
     | inl m =>

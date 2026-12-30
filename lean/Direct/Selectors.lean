@@ -44,7 +44,7 @@ def step (cfg : Config) (states : States) (layer : Layer) : M States := do
         if amount.full == 0 then break
       if amount.full == 0 then continue
       let key := allBad ^^^ (allBad &&& layer.erase)
-      out := out.insert key (branches true (out.findD key zero) amount)
+      out := out.insert key (branches true (out.getD key zero) amount)
       guard (out.size ≤ 65536)
   modify fun s => { s with peak := max s.peak out.size }
   return out
@@ -54,7 +54,7 @@ def evaluate (cfg : Config) (p : Plan) : M Counts := do
   for l in p.layers do
     states ← step cfg states l
     if states.isEmpty then return zero
-  let some z := states.find? 0 | failure
+  let some z := states.get? 0 | failure
   guard (states.size == 1)
   return p.free.foldl (fun a v => product a (unconstrained cfg v)) z
 

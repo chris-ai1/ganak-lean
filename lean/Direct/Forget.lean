@@ -99,7 +99,7 @@ is also preserved. -/
 private def compact (db : Jump.State) (pool : Array Learn.Conflict)
     (remove : HashMap Nat Unit) (locked : Nat) : Batch := Id.run do
   let sentinel := db.clauses.size
-  let mut ids := mkArray sentinel sentinel
+  let mut ids := Array.replicate sentinel sentinel
   let mut kept := #[]
   let mut forgotten : Set := {}
   let mut usage : HashMap Nat Jump.Usage := {}
@@ -110,7 +110,7 @@ private def compact (db : Jump.State) (pool : Array Learn.Conflict)
       continue
     let id := kept.size
     ids := ids.set! j id
-    if let some u := db.usage.find? j then
+    if let some u := db.usage.get? j then
       usage := usage.insert id { u with used := false }
     kept := kept.push c
   let watches := db.watches.map fun js => js.filterMap fun j =>

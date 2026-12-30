@@ -13,7 +13,7 @@ abbrev Histogram := HashMap Nat Counts
 abbrev Fragments := HashMap Int Nat
 
 def add (h : Histogram) (k : Nat) (z : Counts) : Histogram :=
-  let old := h.findD k zero
+  let old := h.getD k zero
   h.insert k ⟨old.full+z.full,old.visible+z.visible,old.mass+z.mass⟩
 
 def histogram (cfg : Config) (p : Part) (frags : Fragments) : Histogram := Id.run do
@@ -26,7 +26,7 @@ def histogram (cfg : Config) (p : Part) (frags : Fragments) : Histogram := Id.ru
   let mut seen : HashMap Nat Unit := {}
   let mut h : Histogram := {}
   for mask in [:2^vs.size] do
-    if !p.rows.all (fun c => c.any fun x => mask.testBit (idx.findD x.natAbs 0) == decide (x>0)) then continue
+    if !p.rows.all (fun c => c.any fun x => mask.testBit (idx.getD x.natAbs 0) == decide (x>0)) then continue
     let image := mask &&& shown
     let fresh := !seen.contains image
     seen := seen.insert image ()
@@ -35,7 +35,7 @@ def histogram (cfg : Config) (p : Part) (frags : Fragments) : Histogram := Id.ru
     for j in [:vs.size] do
       let v := vs[j]!
       let b := mask.testBit j
-      tag := tag ||| frags.findD (if b then (v:Int) else -(v:Int)) 0
+      tag := tag ||| frags.getD (if b then (v:Int) else -(v:Int)) 0
       if fresh && cfg.weights.isSome then mass := mass * (literal cfg v b).mass
     h := add h tag ⟨1,if fresh then 1 else 0,mass⟩
   return h
@@ -53,11 +53,11 @@ def plan (n : Nat) (rows : Rows) (cfg : Config) (width : Nat) : Option Plan := d
   for v in [1:n+1] do
     if !inc.contains v then parts := parts.push ⟨[],[v],v⟩
   guard (parts.all fun p => p.vars.length ≤ 16)
-  let mut owner := mkArray (n+1) parts.size
+  let mut owner := Array.replicate (n+1) parts.size
   for j in [:parts.size] do
     for v in parts[j]!.vars do owner := owner.set! v j
   let mut frags : Fragments := {}
-  let mut ends := mkArray parts.size 0
+  let mut ends := Array.replicate parts.size 0
   let mut count := 0
   for c in rows do
     if c.length < width then continue
@@ -71,7 +71,7 @@ def plan (n : Nat) (rows : Rows) (cfg : Config) (width : Nat) : Option Plan := d
     let mut last := 0
     for a in c do
       last := max last owner[a.natAbs]!
-      frags := frags.insert a (frags.findD a 0 ||| bit)
+      frags := frags.insert a (frags.getD a 0 ||| bit)
     ends := ends.modify last (· ||| bit)
     count := count+1
   guard (count > 0)
@@ -101,7 +101,7 @@ def combine (p : Plan) (cfg : Config) (budget : Nat) : Option Counts := do
         guard (next.size ≤ 65536)
     if next.isEmpty then return zero
     states := next
-  states.find? 0
+  states.get? 0
 
 def run (i : Input) (fuel : Nat) : Option Answer := do
   let price := 12*(i.vars+inputWork i+1)

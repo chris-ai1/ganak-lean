@@ -19,7 +19,7 @@ structure Result where
 deriving Inhabited, Repr
 abbrev Renaming := HashMap Int Int
 abbrev Graph := HashMap Int (List Int)
-def add (g : Graph) (x y : Int) : Graph := g.insert x (y :: g.findD x [])
+def add (g : Graph) (x y : Int) : Graph := g.insert x (y :: g.getD x [])
 
 /-- Iterative Kosaraju traversal of the binary implication graph.
 Choose the lowest variable as representative, preserving signs. -/
@@ -45,7 +45,7 @@ def aliases (rows : Rows) : Option Renaming := do
       else if !seen.contains v then
         seen := seen.insert v ()
         stack := (v,true) :: stack
-        for w in g.findD v [] do stack := (w,false) :: stack
+        for w in g.getD v [] do stack := (w,false) :: stack
     guard stack.isEmpty
   let mut out : Renaming := {}
   seen := {}
@@ -58,7 +58,7 @@ def aliases (rows : Rows) : Option Renaming := do
       if j ≥ queue.size then break
       let v := queue[j]!
       if v.natAbs < best.natAbs then best := v
-      for w in rev.findD v [] do
+      for w in rev.getD v [] do
         if !seen.contains w then
           queue := queue.push w
           seen := seen.insert w ()
@@ -80,7 +80,7 @@ def closure (rows : Rows) (assume : List Int) (fuel : Nat) :
     for c in rs do
       if c.isEmpty then return (none,left)
       if let [x] := c then
-        if let some old := t.find? x.natAbs then
+        if let some old := t.get? x.natAbs then
           if old != decide (x>0) then return (none,left)
         else
           t := t.insert x.natAbs (decide (x>0))
@@ -132,7 +132,7 @@ def probe (p : Result) (fuel : Nat) : Result := Id.run do
   for c in p.rows do
     if let [x] := c then
       let bit := decide (x>0)
-      if let some prev := known.find? x.natAbs then
+      if let some prev := known.get? x.natAbs then
         if prev != bit then return ⟨[[]],used,st⟩
         continue
       known := known.insert x.natAbs bit
@@ -158,8 +158,8 @@ def probe (p : Result) (fuel : Nat) : Result := Id.run do
       st := { st with failed := st.failed+1 }
     | some (_,u),some (_,w) =>
       for (j,bit) in u.toList do
-        if w.find? j == some bit then
-          if let some prev := known.find? j then
+        if w.get? j == some bit then
+          if let some prev := known.get? j then
             if prev != bit then return ⟨[[]],used,st⟩
             continue
           known := known.insert j bit

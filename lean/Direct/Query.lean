@@ -24,7 +24,7 @@ structure Conditions where
 
 def conditions (i : Input) (ls : List Int) : Option Conditions := do
   let shown := i.shown
-  let mut fixed := mkArray (i.vars+1) (0 : Int)
+  let mut fixed := Array.replicate (i.vars+1) (0 : Int)
   let mut conflict := false
   for x in ls do
     let v := x.natAbs
@@ -108,8 +108,8 @@ def reverseProduct (d : Derivatives) (c : Conditions) (values : Array Value)
 
 def marginal (g : BDNNF.Circuit) (c : Conditions) (values : Array Value) :
     Array Value := Id.run do
-  let init := (mkArray values.size zero).set! g.root c.factor
-  let mut d := (⟨init,mkArray (2*g.vars+2) zero⟩ : Derivatives)
+  let init := (Array.replicate values.size zero).set! g.root c.factor
+  let mut d := (⟨init,Array.replicate (2*g.vars+2) zero⟩ : Derivatives)
   for j in [:g.nodes.size] do
     let k := g.nodes.size-1-j
     let outer := d.nodes[k+2]!
@@ -124,7 +124,7 @@ unweighted and counts only the surviving assignments. -/
 def model (g : BDNNF.Circuit) (c : Conditions) (values : Array Value)
     (index : Nat) : Option (Array Int) := do
   guard (!c.conflict && index < values[g.root]!.n)
-  let mut out := mkArray (g.vars+1) (0 : Int)
+  let mut out := Array.replicate (g.vars+1) (0 : Int)
   let mut work := [(g.root,index)]
   for _ in [:g.nodes.size+g.vars+2] do
     let (id,rank)::tail := work | break

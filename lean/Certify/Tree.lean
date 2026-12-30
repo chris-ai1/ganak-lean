@@ -352,7 +352,7 @@ theorem addLemmas_ok :
     split at h
     · rename_i L hL
       refine addLemmas_ok (fun j M hj => ?_) h
-      rw [Array.get?_push] at hj
+      rw [Array.getElem?_push] at hj
       by_cases e : j = E.size
       · rw [if_pos e] at hj; cases hj; exact Stated.check_ok hE hL
       · rw [if_neg e] at hj; exact hE j M hj

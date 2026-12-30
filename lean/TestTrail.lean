@@ -20,7 +20,7 @@ def aggressive : Schedule.Config :=
 /-- Every row has exactly its two expected watch records, with the
 correct binary target if applicable. Locks point to surviving clauses. -/
 def consistent (db : Jump.State) : Bool := Id.run do
-  let mut marks := mkArray db.clauses.size 0
+  let mut marks := Array.replicate db.clauses.size 0
   for i in [:db.watches.size] do
     for j in db.watches[i]! do
       let some c := db.clauses[j]? | return false
@@ -85,7 +85,7 @@ def generate (seed n : Nat) : List Jump.Row := Id.run do
     for k in [:if j%7 == 0 then 4 else 3] do
       r := roll r
       let i := k+r%(n-k)
-      vars := vars.swap! i k
+      vars := vars.swapIfInBounds i k
       let v := (vars[k]! : Int)+1
       c := (if r%17 < 8 then v else -v) :: c
     rows := c :: rows

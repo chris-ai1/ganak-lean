@@ -72,7 +72,7 @@ def pairs : List Cell → List Con
   | [] => []
   | x :: r => (r.filter (·.1 ≠ x.1)).map (fun y => [x.2.not, y.2.not]) ++ pairs r
 
-def column (G : List (List Cell)) (k : Nat) : Con := G.bind fun r => (r.filter (·.1 = k)).map (·.2)
+def column (G : List (List Cell)) (k : Nat) : Con := G.flatMap fun r => (r.filter (·.1 = k)).map (·.2)
 
 def columns (G : List (List Cell)) : Nat → List Con
   | 0 => []
@@ -84,7 +84,7 @@ def news (p : Pigeon) (R : Array Con) : Option (List Con) :=
   | some G =>
     if p.width < G.length then some [[]]
     else if p.width = G.length then
-      some ((G.take p.last).bind pairs ++ if p.full then columns G p.width else [])
+      some ((G.take p.last).flatMap pairs ++ if p.full then columns G p.width else [])
     else none
 
 def allNews (R : Array Con) : List Pigeon → List (List Con) → Option (List (List Con))
@@ -99,11 +99,11 @@ def run (ps : List Pigeon) (V : List Nat) (R : List Con) : Option (List Nat × L
   let a := ofList R
   match allNews a ps [] with
   | none => none
-  | some N => some (V, N.join ++ R)
+  | some N => some (V, N.flatten ++ R)
 
 theorem fresh_length : ∀ {q : Nat} {T : List Nat}, Fresh T → (∀ t ∈ T, 0 < t ∧ t ≤ q) → T.length ≤ q
   | 0, [], _, _ => Nat.le_refl 0
-  | 0, t :: T, _, h => by have := h t (List.mem_cons_self _ _); omega
+  | 0, t :: T, _, h => by have := h t (List.mem_cons_self); omega
   | q + 1, T, hf, h => by
     have ih := fresh_length (q := q) (T := T.filter (· ≠ q + 1)) (hf.filter _) fun t m => by
       have ⟨m, e⟩ := List.mem_filter.mp m
@@ -140,7 +140,7 @@ theorem Good.one : ∀ {G : List (List Cell)}, Good σ G → ∃ T, Fresh T ∧ 
     obtain ⟨T, f, l, a⟩ := g.one
     refine ⟨x.1 :: T, ⟨fun h => no x m e (a _ h), f⟩, congrArg (· + 1) l, fun t h => ?_⟩
     cases List.mem_cons.mp h with
-    | inl h => exact ⟨r, List.mem_cons_self _ _, x, m, h.symm, e⟩
+    | inl h => exact ⟨r, List.mem_cons_self, x, m, h.symm, e⟩
     | inr h => exact (a t h).up
 
 theorem Good.two {s : List Cell} {x y : Cell} (hx : x ∈ s) (hy : y ∈ s) (ne : x.1 ≠ y.1) (ex : x.2.eval σ = true)
@@ -157,16 +157,16 @@ theorem Good.two {s : List Cell} {x y : Cell} (hx : x ∈ s) (hy : y ∈ s) (ne 
         | inl h => exact ne h
         | inr h => exact no x hx ex (a _ h)
       · cases List.mem_cons.mp h with
-        | inl h => exact ⟨s, List.mem_cons_self _ _, x, hx, h.symm, ex⟩
+        | inl h => exact ⟨s, List.mem_cons_self, x, hx, h.symm, ex⟩
         | inr h =>
           cases List.mem_cons.mp h with
-          | inl h => exact ⟨s, List.mem_cons_self _ _, y, hy, h.symm, ey⟩
+          | inl h => exact ⟨s, List.mem_cons_self, y, hy, h.symm, ey⟩
           | inr h => exact (a t h).up
     | inr h =>
       obtain ⟨T, f, l, a⟩ := Good.two hx hy ne ex ey g h
       refine ⟨z.1 :: T, ⟨fun h => no z m e (a _ h), f⟩, congrArg (· + 1) l, fun t h => ?_⟩
       cases List.mem_cons.mp h with
-      | inl h => exact ⟨r, List.mem_cons_self _ _, z, m, h.symm, e⟩
+      | inl h => exact ⟨r, List.mem_cons_self, z, m, h.symm, e⟩
       | inr h => exact (a t h).up
 
 theorem cells_eval : ∀ {ks : List Nat} {c : Con} {r : List Cell}, cells ks c = some r → r.map (·.2) = c
@@ -254,7 +254,7 @@ theorem grid_ok {R : List Con} {q : Nat} : ∀ {rows : List (Nat × List Nat)} {
                 subst m
                 have := List.all_eq_true.mp hq x mx
                 rw [Bool.and_eq_true] at this
-                exact ⟨⟨of_decide_eq_true this.1, of_decide_eq_true this.2⟩, c, hc, hr ▸ List.mem_map_of_mem _ mx⟩)
+                exact ⟨⟨of_decide_eq_true this.1, of_decide_eq_true this.2⟩, c, hc, hr ▸ List.mem_map_of_mem mx⟩)
             refine ⟨ih.1, fun σ hR g => ih.2 σ hR ⟨?_, fun x mx ex => ?_, g⟩⟩
             · obtain ⟨f, mf, ef⟩ := List.any_eq_true.mp (evalAll_iff.mp hR c hc)
               rw [← hr] at mf
@@ -272,7 +272,7 @@ theorem pairs_mem {d : Con} : ∀ {r : List Cell}, d ∈ pairs r →
     | inl h =>
       obtain ⟨y, m, e⟩ := List.mem_map.mp h
       have ⟨m, ne⟩ := List.mem_filter.mp m
-      exact ⟨x, List.mem_cons_self _ _, y, List.mem_cons_of_mem _ m, (of_decide_eq_true ne).symm, e.symm⟩
+      exact ⟨x, List.mem_cons_self, y, List.mem_cons_of_mem _ m, (of_decide_eq_true ne).symm, e.symm⟩
     | inr h =>
       obtain ⟨a, ma, b, mb, h⟩ := pairs_mem h
       exact ⟨a, List.mem_cons_of_mem _ ma, b, List.mem_cons_of_mem _ mb, h⟩
@@ -283,7 +283,7 @@ theorem mem_take {α} {a : α} : ∀ {n : Nat} {l : List α}, a ∈ l.take n →
   | n + 1, b :: l, h => by
     rw [List.take_succ_cons] at h
     cases List.mem_cons.mp h with
-    | inl e => exact e ▸ List.mem_cons_self _ _
+    | inl e => exact e ▸ List.mem_cons_self
     | inr h => exact List.mem_cons_of_mem _ (mem_take h)
 
 theorem mem_column {f : Form} {G : List (List Cell)} {k : Nat} :
@@ -291,12 +291,12 @@ theorem mem_column {f : Form} {G : List (List Cell)} {k : Nat} :
   unfold column
   constructor
   · intro h
-    obtain ⟨r, m, h⟩ := List.mem_bind.mp h
+    obtain ⟨r, m, h⟩ := List.mem_flatMap.mp h
     obtain ⟨x, mx, e⟩ := List.mem_map.mp h
     have ⟨mx, ek⟩ := List.mem_filter.mp mx
     exact ⟨r, m, x, mx, of_decide_eq_true ek, e⟩
   · intro ⟨r, m, x, mx, ek, e⟩
-    exact List.mem_bind.mpr ⟨r, m, List.mem_map.mpr ⟨x, List.mem_filter.mpr ⟨mx, decide_eq_true ek⟩, e⟩⟩
+    exact List.mem_flatMap.mpr ⟨r, m, List.mem_map.mpr ⟨x, List.mem_filter.mpr ⟨mx, decide_eq_true ek⟩, e⟩⟩
 
 theorem mem_columns {d : Con} {G : List (List Cell)} : ∀ {q : Nat}, d ∈ columns G q →
     ∃ k, (0 < k ∧ k ≤ q) ∧ column G k = d
@@ -328,7 +328,7 @@ theorem news_ok {p : Pigeon} {R N : List Con} (h : p.news ⟨R⟩ = some N) :
       · intro d hd f hf
         cases List.mem_append.mp hd with
         | inl hd =>
-          obtain ⟨r, mr, hd⟩ := List.mem_bind.mp hd
+          obtain ⟨r, mr, hd⟩ := List.mem_flatMap.mp hd
           obtain ⟨x, mx, y, my, _, e⟩ := pairs_mem hd
           have mr := mem_take mr
           subst e
@@ -352,7 +352,7 @@ theorem news_ok {p : Pigeon} {R N : List Con} (h : p.news ⟨R⟩ = some N) :
         refine evalAll_iff.mpr fun d hd => ?_
         cases List.mem_append.mp hd with
         | inl hd =>
-          obtain ⟨r, mr, hd⟩ := List.mem_bind.mp hd
+          obtain ⟨r, mr, hd⟩ := List.mem_flatMap.mp hd
           obtain ⟨x, mx, y, my, ne, e⟩ := pairs_mem hd
           subst e
           simp only [Con.eval, List.any_cons, List.any_nil, Form.eval_not]
@@ -403,8 +403,8 @@ theorem run_ok {ps : List Pigeon} {V V' : List Nat} {R R' : List Con} (h : run p
   · cases h
   · rename_i N hN
     cases h
-    have all : ∀ d ∈ N.join, ∃ D, d ∈ D ∧ ∃ p : Pigeon, p.news ⟨R⟩ = some D := fun d m => by
-      obtain ⟨D, mD, m⟩ := List.mem_join.mp m
+    have all : ∀ d ∈ N.flatten, ∃ D, d ∈ D ∧ ∃ p : Pigeon, p.news ⟨R⟩ = some D := fun d m => by
+      obtain ⟨D, mD, m⟩ := List.mem_flatten.mp m
       exact ⟨D, m, (allNews_ok hN D mD).resolve_left fun h => nomatch h⟩
     refine ⟨hf, fun d hd f mf v hv => ?_, fun σ => Define.count_agree V σ fun τ => ?_⟩
     · cases List.mem_append.mp hd with
@@ -495,7 +495,7 @@ def run (ts : List Twin) (V : List Nat) (R : List Con) : Option (List Nat × Lis
   let a := ofList R
   match steps a ts #[] with
   | none => none
-  | some E => some (V, E.data.map (fun g => [g]) ++ R)
+  | some E => some (V, E.toList.map (fun g => [g]) ++ R)
 
 theorem gives_ok {R : List Con} {σ : Assign} (hR : evalAll R σ = true) {a b : Form} (ea : a.eval σ = true) :
     ∀ {c : Con} {hs hs' : List Nat}, gives ⟨R⟩ a b c hs = some hs' → Con.eval c σ = true → b.eval σ = true
@@ -530,10 +530,10 @@ def Fine (R : List Con) (g : Form) : Prop :=
   (∀ v ∈ g.vars, ∃ c ∈ R, ∃ f ∈ c, v ∈ f.vars) ∧ ∀ σ, evalAll R σ = true → g.eval σ = true
 
 theorem add_vars {f g : Form} {v : Nat} (h : v ∈ (f.add g).not.vars) : v ∈ f.vars ∨ v ∈ g.vars :=
-  (symDiff_mem [] _ _ h).resolve_left (List.not_mem_nil v)
+  (symDiff_mem [] _ _ h).resolve_left (List.not_mem_nil)
 
 theorem step_ok {R : List Con} {E : Array Form} {t : Twin} {g : Form} (h : t.step ⟨R⟩ E = some g)
-    (hE : ∀ f ∈ E.data, Fine R f) : Fine R g := by
+    (hE : ∀ f ∈ E.toList, Fine R f) : Fine R g := by
   unfold step at h
   split at h
   · rename_i c d hc hd
@@ -569,15 +569,15 @@ theorem step_ok {R : List Con} {E : Array Form} {t : Twin} {g : Form} (h : t.ste
             · rename_i f hf
               cases h
               have ⟨vf, ef⟩ := hE f (by
-                rw [Array.getElem?_eq_data_get?] at hf
-                exact List.mem_iff_get?.mpr ⟨_, hf⟩)
+                rw [← Array.getElem?_toList] at hf
+                exact List.mem_iff_getElem?.mpr ⟨_, hf⟩)
               refine ⟨fun v hv => (add_vars hv).elim (base.1 v) (vf v), fun σ hR => ?_⟩
               rw [Form.eval_not, Form.eval_add, base.2 σ hR, ef σ hR]; rfl
     · cases h
   · cases h
 
 theorem steps_ok {R : List Con} : ∀ {ts : List Twin} {E E' : Array Form}, steps ⟨R⟩ ts E = some E' →
-    (∀ f ∈ E.data, Fine R f) → ∀ f ∈ E'.data, Fine R f
+    (∀ f ∈ E.toList, Fine R f) → ∀ f ∈ E'.toList, Fine R f
   | [], E, E', h, hE => by cases h; exact hE
   | t :: ts, E, E', h, hE => by
     unfold steps at h
@@ -585,7 +585,7 @@ theorem steps_ok {R : List Con} : ∀ {ts : List Twin} {E E' : Array Form}, step
     · cases h
     · rename_i g hg
       refine steps_ok h fun f m => ?_
-      rw [Array.push_data] at m
+      rw [Array.toList_push] at m
       cases List.mem_append.mp m with
       | inl m => exact hE f m
       | inr m => exact List.mem_singleton.mp m ▸ step_ok hg hE

@@ -21,22 +21,22 @@ bounds are tight. Each clique and positive clause is exactly-one. -/
 def capacity (vs : List Nat) (cs : Scopes) (pairs : Pairs) : Option Scopes := do
   let mut adj : HashMap Nat (List Nat) := {}
   for ((a,b),_) in pairs.toList do
-    adj := adj.insert a (b :: adj.findD a [])
-    adj := adj.insert b (a :: adj.findD b [])
+    adj := adj.insert a (b :: adj.getD a [])
+    adj := adj.insert b (a :: adj.getD b [])
   let mut degree : HashMap Nat Nat := {}
   for c in cs do
-    for v in c do degree := degree.insert v (degree.findD v 0 + 1)
-  let d := degree.findD (vs.headD 0) 0
-  guard (d > 0 && vs.all (fun v => degree.findD v 0 == d))
+    for v in c do degree := degree.insert v (degree.getD v 0 + 1)
+  let d := degree.getD (vs.headD 0) 0
+  guard (d > 0 && vs.all (fun v => degree.getD v 0 == d))
   let mut seen : HashMap Nat Unit := {}
   let mut blocks := #[]
   for v in vs do
     if seen.contains v then continue
-    let block := v :: adj.findD v []
+    let block := v :: adj.getD v []
     let size := block.length
     guard (size ≤ 64)
     for x in block do
-      guard (!seen.contains x && (adj.findD x []).length+1 == size)
+      guard (!seen.contains x && (adj.getD x []).length+1 == size)
       seen := seen.insert x ()
       for y in block do guard (x == y || pairs.contains (min x y,max x y))
     blocks := blocks.push block
@@ -94,7 +94,7 @@ def decode (n : Nat) (rs : Rows) : Option Cover := do
   let ⟨cs,units,banned,used⟩ ← certify rs
   let clauses := cs ++ units
   guard (clauses.size ≤ 2048)
-  let mut masks := mkArray (n+1) 0
+  let mut masks := Array.replicate (n+1) 0
   for j in [:clauses.size] do
     for x in clauses[j]! do masks := masks.set! x (masks[x]! + 2^j)
   let mut mult : HashMap Nat Nat := {}
@@ -102,7 +102,7 @@ def decode (n : Nat) (rs : Rows) : Option Cover := do
     if banned.contains x then continue
     let mask := masks[x]!
     guard (mask != 0)
-    mult := mult.insert mask (mult.findD mask 0 + 1)
+    mult := mult.insert mask (mult.getD mask 0 + 1)
   let mut rows := #[]
   for c in clauses do
     let mut group := []
@@ -110,7 +110,7 @@ def decode (n : Nat) (rs : Rows) : Option Cover := do
       if banned.contains x then continue
       let mask := masks[x]!
       if !group.any (fun e : Nat × Nat => e.1 == mask) then
-        group := (mask,mult.findD mask 0) :: group
+        group := (mask,mult.getD mask 0) :: group
     rows := rows.push group
   return ⟨rows,n-used.size⟩
 
@@ -125,7 +125,7 @@ partial def solve (p : Cover) (remaining : Nat) (s : State) : Option (Nat × Sta
   guard (s.fuel > 0)
   let mut st := { s with fuel := s.fuel-1 }
   if remaining == 0 then return (1,st)
-  if let some z := st.cache.find? remaining then return (z,st)
+  if let some z := st.cache.get? remaining then return (z,st)
   let mut best := 65
   let mut choices := []
   let mut pending := remaining

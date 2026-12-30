@@ -46,7 +46,7 @@ def Oracle.exact (o : Oracle) (xs : Cube) : Answer := Id.run do
   let shown := inProj o.i.shown
   let vs := ((List.range o.i.vars).map (·+1)).filter shown
   let mask := vs.foldl (fun p v => p+2^(v-1)) 0
-  let mut seen : Lean.HashMap Nat Unit := {}
+  let mut seen : Std.HashMap Nat Unit := {}
   let mut full := 0
   let mut sum := Gauss.zero
   for m in o.worlds do
@@ -177,7 +177,7 @@ def makeInput (seed : Nat) : Input := Id.run do
     for k in [:if j%11 == 0 then 4 else 3] do
       r := advance r
       let i := k+r%(n-k)
-      vars := vars.swap! i k
+      vars := vars.swapIfInBounds i k
       let v := (vars[k]! : Int)+1
       row := (if r.testBit 21 then v else -v) :: row
     rows := row :: rows

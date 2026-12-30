@@ -1,7 +1,8 @@
 import Certify.Parse
-import Lean.Data.HashMap
+import Std.Data.HashMap
 instance : Inhabited Certify.Gauss := ⟨.zero⟩
 namespace Direct
+export Std (HashMap)
 structure Answer where
   models : Nat
   projections : Nat

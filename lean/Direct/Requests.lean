@@ -20,7 +20,7 @@ def divide (n : Nat) (rs : Rows) (cfg : Config) (width : Nat) : Option Split := 
   let short := rs.filter fun c => c.length < width
   let inc := incidence short
   let mut blocks := components cfg short.toArray inc
-  let mut active := mkArray (n+1) false
+  let mut active := Array.replicate (n+1) false
   for c in rs do
     for x in c do active := active.set! x.natAbs true
   let mut free := []
@@ -29,7 +29,7 @@ def divide (n : Nat) (rs : Rows) (cfg : Config) (width : Nat) : Option Split := 
     else if !inc.contains v then blocks := blocks.push ⟨[],[v],v⟩
   guard (blocks.size ≥ 2 && blocks.all fun b => b.vars.length ≤ 64)
   blocks := blocks.qsort fun a b => a.vars.foldl min n < b.vars.foldl min n
-  let mut owner := mkArray (n+1) blocks.size
+  let mut owner := Array.replicate (n+1) blocks.size
   for j in [:blocks.size] do
     for v in blocks[j]!.vars do owner := owner.set! v j
   let mut crossing := #[]
@@ -67,20 +67,20 @@ def proposals (s : Split) (c : Row) : List (Row × Nat) := Id.run do
 def group (s : Split) : Array Support × Nat := Id.run do
   let mut freq : HashMap Row Nat := {}
   for c in s.crossing do
-    for (r,_) in proposals s c do freq := freq.insert r (freq.findD r 0+1)
+    for (r,_) in proposals s c do freq := freq.insert r (freq.getD r 0+1)
   let mut ids : HashMap Row Nat := {}
   let mut supports : Array Support := #[]
   let mut guards := 0
   for c in s.crossing do
     let mut best := (c,s.blocks.size)
-    let mut score := freq.findD c 0
+    let mut score := freq.getD c 0
     for (r,j) in proposals s c do
-      let f := freq.findD r 0
+      let f := freq.getD r 0
       if f > score || (f == score && f > 1 && r.length > best.1.length) then
         best := (r,j)
         score := f
     let (r,j) := best
-    let id := ids.findD r supports.size
+    let id := ids.getD r supports.size
     if id == supports.size then
       ids := ids.insert r id
       let vs := r.map fun y => s.owner[y.natAbs]!
@@ -127,7 +127,7 @@ structure Plan where
 
 def compile (s : Split) (maxLanes := 64) : Option Plan := do
   let (ss,num) := group s
-  let mut bits := mkArray s.owner.size 0
+  let mut bits := Array.replicate s.owner.size 0
   let mut blocks : Array Block := #[]
   for b in s.blocks do
     let vs := b.vars.toArray

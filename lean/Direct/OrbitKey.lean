@@ -16,7 +16,7 @@ def mix (x : UInt64) : UInt64 :=
 def slot (x : Int) := 2*x.natAbs+(decide (x < 0)).toNat
 
 def refine (n : Nat) (rs : Rows) (colors : Array UInt64) : Array UInt64 := Id.run do
-  let mut update := mkArray (2*n+2) (0 : UInt64)
+  let mut update := Array.replicate (2*n+2) (0 : UInt64)
   for c in rs do
     let token := mix (c.foldl (fun h x => h+colors[slot x]!) c.length.toUInt64)
     for x in c do update := update.modify (slot x) (· + token)
@@ -28,7 +28,7 @@ def refine (n : Nat) (rs : Rows) (colors : Array UInt64) : Array UInt64 := Id.ru
   return out
 
 def relabel (n : Nat) (rs : Rows) (rounds := 6) : Rows := Id.run do
-  let mut colors := mkArray (2*n+2) (0 : UInt64)
+  let mut colors := Array.replicate (2*n+2) (0 : UInt64)
   for _ in [:rounds] do colors := refine n rs colors
   let mut order := #[]
   for v in [1:n+1] do
@@ -37,7 +37,7 @@ def relabel (n : Nat) (rs : Rows) (rounds := 6) : Rows := Id.run do
     order := order.push (min p q,max p q,v)
   order := order.qsort fun (a,b,i) (x,y,j) =>
     a < x || (a == x && (b < y || (b == y && i < j)))
-  let mut ids := mkArray (n+1) (0 : Int)
+  let mut ids := Array.replicate (n+1) (0 : Int)
   for j in [:n] do
     let (_,_,v) := order[j]!
     let id := Int.ofNat (j+1)

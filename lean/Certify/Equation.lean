@@ -23,7 +23,7 @@ def sum (E : Array Nat) : List Nat → Nat → Option Nat
     | some e => sum E is (x ^^^ e)
     | none => none
 
-def vars (cs : List Clause) : List Nat := cs.bind (·.map Lit.var)
+def vars (cs : List Clause) : List Nat := cs.flatMap (·.map Lit.var)
 
 /-- By a truth table: if all of `H` are true, then an odd number of literals of `c`. -/
 def follows (H : List Clause) (c : Clause) : Bool :=
@@ -123,7 +123,7 @@ theorem clause_of_odd {σ : Assign} : ∀ {c : Clause}, odd σ c = true → Clau
 theorem odd_agree {σ τ : Assign} : ∀ {c : Clause}, (∀ l ∈ c, σ l.var = τ l.var) → odd σ c = odd τ c
   | [], _ => rfl
   | l :: c, h => by
-    simp only [odd, Lit.eval, h l (List.mem_cons_self _ _), odd_agree fun k m => h k (List.mem_cons_of_mem _ m)]
+    simp only [odd, Lit.eval, h l (List.mem_cons_self), odd_agree fun k m => h k (List.mem_cons_of_mem _ m)]
 
 theorem follows_ok {H : List Clause} {c : Clause} (h : follows H c = true) {σ : Assign}
     (hH : ∀ d ∈ H, Clause.eval d σ = true) : odd σ c = true := by
@@ -133,14 +133,14 @@ theorem follows_ok {H : List Clause} {c : Clause} (h : follows H c = true) {σ :
   · rename_i s hs
     have t := Define.allOver_ok σ s _ h
     have same : ∀ d ∈ c :: H, ∀ l ∈ d, Define.restrict s σ (fun _ => false) l.var = σ l.var := fun d hd l hl => by
-      have m : l.var ∈ vars (c :: H) := List.mem_bind.mpr ⟨d, hd, List.mem_map_of_mem _ hl⟩
+      have m : l.var ∈ vars (c :: H) := List.mem_flatMap.mpr ⟨d, hd, List.mem_map_of_mem hl⟩
       exact if_pos ((Define.scopeOf_nil hs _).mpr ⟨m, by simpa using List.all_eq_true.mp h0 _ m⟩)
     have hold : Cnf.eval H (Define.restrict s σ fun _ => false) = true := List.all_eq_true.mpr fun d hd => by
       obtain ⟨l, hl, e⟩ := List.any_eq_true.mp (hH d hd)
       refine List.any_eq_true.mpr ⟨l, hl, ?_⟩
       unfold Lit.eval at e ⊢
       rw [same d (List.mem_cons_of_mem _ hd) l hl]; exact e
-    rw [hold, odd_agree (same c (List.mem_cons_self _ _))] at t
+    rw [hold, odd_agree (same c (List.mem_cons_self))] at t
     simpa using t
   · cases h
 

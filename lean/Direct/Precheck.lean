@@ -96,7 +96,7 @@ def verify (n : Nat) (rows rs : Rows) (tag : String) : IO Unit := do
       throw <| IO.userError s!"bad transformation {tag} assignment={a} {rows} -> {rs}"
 
 def arg (args : List String) (index fallback : Nat) : Nat :=
-  ((args.get? index).bind String.toNat?).getD fallback
+  (args[index]?.bind String.toNat?).getD fallback
 
 def budget := 50000000
 

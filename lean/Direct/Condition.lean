@@ -14,14 +14,14 @@ def selectGuard (rs : Rows) (shown : Option (Array Bool)) : List Int := Id.run d
     if c.length < 4 then continue
     for x in c do
       if !inProj shown x.natAbs then continue
-      let k := 1+freq.findD x 0
+      let k := 1+freq.getD x 0
       freq := freq.insert x k
       peak := max peak k
   if peak < 2 then return []
   let mut best := []
   for c in rs do
     if c.length < 4 then continue
-    let mask := c.filter (fun x => freq.findD x 0 == peak)
+    let mask := c.filter (fun x => freq.getD x 0 == peak)
     if mask.length > best.length then best := mask
   return best
 

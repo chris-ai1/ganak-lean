@@ -34,7 +34,7 @@ theorem rup_conflict {σ : Assign} :
       AllTrue σ m → (∀ c ∈ hints, Clause.eval c σ = true) → False
   | [], _, h, _, _ => by cases h
   | c :: cs, m, h, hm, hc => by
-    obtain ⟨l, hl, hlt⟩ := List.any_eq_true.mp (hc c (List.mem_cons_self _ _))
+    obtain ⟨l, hl, hlt⟩ := List.any_eq_true.mp (hc c (List.mem_cons_self))
     have hmem : l ∈ c.filter (fun l => !m.has l.neg.code) := by
       rw [List.mem_filter]
       refine ⟨hl, ?_⟩

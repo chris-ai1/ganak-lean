@@ -54,7 +54,7 @@ def pick (cfg : Search.Config) (p : Indexed.Part) (t : Trail.State)
   for v in p.vars do
     let visible := inProj cfg.shown v
     if shown && !visible then continue
-    let ids := inc.findD v []
+    let ids := inc.getD v []
     let mut bonus := 0
     if settings.binaryBonus+settings.ternaryBonus != 0 then
       for id in ids do

@@ -11,7 +11,7 @@ namespace Solution
 
 /-- The variables in `T` are true, the others are false. -/
 def assign (n : Nat) (T : List Nat) : Assign :=
-  let A := T.foldl (fun A v => A.setD v true) (mkArray (n + 1) false)
+  let A := T.foldl (fun A v => A.setIfInBounds v true) (Array.replicate (n + 1) false)
   fun v => decide (0 < v ∧ v ≤ n) && A.getD v false
 
 def block (n : Nat) (P : Nat → Bool) (μ : Assign) : Clause := ((Hide.vars n).filter P).map fun v => ⟨v, !μ v⟩
@@ -31,7 +31,7 @@ theorem count_same {S : List Nat} {f g : Assign → Bool} {ρ : Assign} (h : ∀
   | [], σ, _, e => by show (f σ).toNat = (g σ).toNat; rw [h σ x hx e]
   | v :: V, σ, m, e => by
     have key : ∀ b, upd σ v b x ≠ ρ x := fun b => by
-      rw [upd, if_neg fun k : x = v => m (k ▸ List.mem_cons_self _ _)]; exact e
+      rw [upd, if_neg fun k : x = v => m (k ▸ List.mem_cons_self)]; exact e
     have m := fun k => m (List.mem_cons_of_mem _ k)
     simp only [count, count_same h hx m (key _)]
 
@@ -40,7 +40,7 @@ theorem count_except {S : List Nat} {f g : Assign → Bool} {ρ : Assign} (h : �
     (hf : f ρ = true) (hg : g ρ = false) : ∀ {V : List Nat} {σ : Assign}, (∀ v ∈ V, v ∈ S) → Fresh V →
       (∀ v, v ∉ V → σ v = ρ v) → count V f σ = count V g σ + 1
   | [], σ, _, _, e => by
-    rw [show σ = ρ from funext fun v => e v (List.not_mem_nil v)]
+    rw [show σ = ρ from funext fun v => e v (List.not_mem_nil)]
     show (f ρ).toNat = (g ρ).toNat + 1
     rw [hf, hg]; rfl
   | v :: V, σ, sub, fr, e => by
@@ -51,7 +51,7 @@ theorem count_except {S : List Nat} {f g : Assign → Bool} {ρ : Assign} (h : �
         · rename_i e; rw [e]; exact hb
         · rename_i ne; exact e u fun m => (List.mem_cons.mp m).elim ne hu
     have other : ∀ b, b ≠ ρ v → count V f (upd σ v b) = count V g (upd σ v b) := fun b hb =>
-      count_same h (sub v (List.mem_cons_self _ _)) fr.1 (by rw [upd, if_pos rfl]; exact hb)
+      count_same h (sub v (List.mem_cons_self)) fr.1 (by rw [upd, if_pos rfl]; exact hb)
     simp only [count]
     cases hr : ρ v
     · rw [here false hr.symm, other true (by rw [hr]; decide)]; omega
@@ -92,7 +92,7 @@ theorem take_ok {n : Nat} {P : Nat → Bool} {F F' : Cnf} {T : List Nat} (h : ta
       have : Cnf.eval [block n P μ] υ = true := by
         show (Clause.eval _ _ && true) = true
         rw [Bool.and_true]
-        refine List.any_eq_true.mpr ⟨_, List.mem_map_of_mem _ hx, ?_⟩
+        refine List.any_eq_true.mpr ⟨_, List.mem_map_of_mem hx, ?_⟩
         have ne : υ x ≠ μ x := by
           rw [same x (hidden hx)]; simpa [(shown.mp hx).2] using ne
         show (υ x == !μ x) = true

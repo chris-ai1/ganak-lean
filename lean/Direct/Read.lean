@@ -126,7 +126,7 @@ def read (b : ByteArray) : Option (Input × BDNNF.Circuit) := do
   guard (defs == 0 && ns.size == records)
   let mut info : Array (Nat × Nat) := #[(0,0),(0,1)]
   let mut nodes := #[]
-  let mut used := mkArray (ns.size+2) false
+  let mut used := Array.replicate (ns.size+2) false
   for arcs in ns do
     match arcs with
     | [a] =>

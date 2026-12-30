@@ -89,7 +89,7 @@ def evaluateNode (d : Domain) (values : Array Denotation) (node : BDNNF.Node) :
 
 def evaluate (d : Domain) (c : BDNNF.Circuit) : IO (Nat × Nat) := do
   let mut values : Array Denotation := #[⟨0,0⟩,⟨d.all,0⟩]
-  let mut uses := mkArray (c.nodes.size+2) 0
+  let mut uses := Array.replicate (c.nodes.size+2) 0
   for node in c.nodes do
     let value ← evaluateNode d values node
     check (value.bits != 0) "dead formula"

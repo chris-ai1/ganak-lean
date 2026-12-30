@@ -23,7 +23,7 @@ def oracle (i : Input) : Answer := Id.run do
   let visible := inProj i.shown
   let vs := ((List.range i.vars).map (·+1)).filter visible
   let mask := vs.foldl (fun p v => p+2^(v-1)) 0
-  let mut seen : Lean.HashMap Nat Unit := {}
+  let mut seen : Std.HashMap Nat Unit := {}
   let mut full := 0
   let mut sum := Gauss.zero
   for m in [:2^i.vars] do
@@ -91,7 +91,7 @@ def randomInput (seed : Nat) : Input := Id.run do
     let mut row := []
     for k in [:if j%5 == 0 then 2 else 3] do
       r := (r*48271)%2147483647
-      vars := vars.swap! (k+r%(n-k)) k
+      vars := vars.swapIfInBounds (k+r%(n-k)) k
       let v := (vars[k]! : Int)+1
       row := (if r.testBit 21 then v else -v) :: row
     rows := row :: rows

@@ -17,7 +17,7 @@ def foldPairs (rows : Rows) (budget : Nat) : Option (Forms × Nat × Nat) := do
     guard (c.length ≤ 128 && c.length*c.length+1 ≤ left)
     left := left-(c.length*c.length+1)
     let key := ((c.foldl Array.push #[]).map Int.natAbs).qsort (· < ·)
-    byScope := byScope.insert key.toList (c :: byScope.findD key.toList [])
+    byScope := byScope.insert key.toList (c :: byScope.getD key.toList [])
   let mut out := []
   let mut pairs := 0
   for (_,cs) in byScope.toList do
@@ -46,7 +46,7 @@ def reduce (b : Basis) (e : Nat) : Nat := Id.run do
   let mut x := e
   for _ in [:b.pivots.size+1] do
     if x < 2 then break
-    let some r := b.pivots.find? x.log2 | break
+    let some r := b.pivots.get? x.log2 | break
     x := x ^^^ r
   return x
 
@@ -73,7 +73,7 @@ def simplify (base : Basis) (rs : Forms) : Basis × Forms × Nat := Id.run do
       remaining := keep :: remaining
       for e in keep do
         let k := e/2
-        let s := 1+freq.findD k 0
+        let s := 1+freq.getD k 0
         freq := freq.insert k s
         if s > score then
           best := 2*k
@@ -119,7 +119,7 @@ def run (i : Input) (fuel : Nat) : Option Answer := do
     if !inProj shown v then
       hidden := hidden + 2^v
       k := k+1
-  let restricted := eqs.foldl (fun t x => insert t (x &&& hidden)) {}
+  let restricted := eqs.foldl (fun t x => Affine.insert t (x &&& hidden)) {}
   let fiber := 2^(k-restricted.pivots.size)
   guard (full%fiber == 0)
   let projected := full/fiber

@@ -22,7 +22,7 @@ def tighten (raw : Raw) : M (Raw × Bool) := do
   let n := raw.adj.size
   let q := raw.covers[0]!.size
   guard (q ≥ 3 && q ≤ 64 && n%q == 0 && n/q ≤ 256)
-  let mut mult := mkArray n 0
+  let mut mult := Array.replicate n 0
   let mut missing := false
   for c in raw.covers do
     guard (c.size == q)
@@ -33,7 +33,7 @@ def tighten (raw : Raw) : M (Raw × Bool) := do
   if !missing then return (raw,false)
   guard (!mult.contains 0)
   let mut blocks := #[]
-  let mut index := mkArray n n
+  let mut index := Array.replicate n n
   for v in [:n] do
     if index[v]! != n then continue
     let candidates := (raw.adj[v]!.filter (fun u => index[u]! == n)).qsort (· < ·)
@@ -46,7 +46,7 @@ def tighten (raw : Raw) : M (Raw × Bool) := do
       pay (q*q)
       let scope := c.foldl (fun s v => s ||| 2^index[v]!) 0
       let vars := c.foldl (fun s v => s ||| 2^v) 0
-      let (seen,k) := groups.findD scope (0,0)
+      let (seen,k) := groups.getD scope (0,0)
       guard (seen &&& vars == 0)
       groups := groups.insert scope (seen ||| vars,k+1)
     for (scope,_,k) in groups.toList do guard (pop scope == k)
@@ -65,8 +65,8 @@ def product (raw : Raw) (covers : HashMap Vec Unit) (seed : Vec) (tight : Bool) 
   let n := raw.adj.size
   let q := seed.size
   let m := n/q
-  let mut owner := mkArray n m
-  let mut label := mkArray n 0
+  let mut owner := Array.replicate n m
+  let mut label := Array.replicate n 0
   let mut cells := #[seed]
   for j in [:q] do
     owner := owner.set! seed[j]! 0
@@ -97,7 +97,7 @@ def product (raw : Raw) (covers : HashMap Vec Unit) (seed : Vec) (tight : Bool) 
   for i in [:m] do
     for j in g.adj[i]! do
       for k in [:q] do guard (raw.edge cells[i]![k]! cells[j]![k]!)
-  let mut p : Problem := ⟨g,q,mkArray m (full q),#[],true,if tight then "compact" else "product"⟩
+  let mut p : Problem := ⟨g,q,Array.replicate m (full q),#[],true,if tight then "compact" else "product"⟩
   for v in [:n] do p := pin raw p owner[v]! label[v]! v
   return p
 

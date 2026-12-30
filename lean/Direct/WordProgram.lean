@@ -39,7 +39,7 @@ def compile (rows : CNF) (inputs : Array Row) (output : Row)
       let unknown := row.filter (fun x => !known[x.natAbs]!)
       guard (!unknown.isEmpty)
       if let [v] := unknown then
-        groups := groups.insert v.natAbs (id :: groups.findD v.natAbs [])
+        groups := groups.insert v.natAbs (id :: groups.getD v.natAbs [])
       else pending := id :: pending
     let before := steps.size
     for (v,ids) in groups.toList do
@@ -123,12 +123,12 @@ def Program.invoke (p : Program) (init : Array Nat) (mask : Nat) (args : List Wo
   return word
 
 def execute (m : Machine) (i : Nat) (args : IDs) : M Nat := do
-  if let some x := (← get).memo.find? (i,args) then return x
+  if let some x := (← get).memo.get? (i,args) then return x
   let p := m.programs[i]!
   charge (m.initial.size+p.cost*(1+m.mask.log2/64))
   let s ← get
   let w ← p.invoke m.initial m.mask (args.map (fun x => s.words[x]!))
-  let id := s.lookup.findD w s.words.size
+  let id := s.lookup.getD w s.words.size
   guard (s.memo.size < 2200000)
   if id == s.words.size then
     guard ((id+1)*(w.length+1)*(1+m.mask.log2/64) ≤ 4000000)
@@ -156,7 +156,7 @@ def choices (m : Machine) (i : Nat) (seen : IDs) (prev : Option (Nat × Nat)) :
     if let some (drv,v) := prev then
       if m.blocked.contains (i,k,drv) then ranks := ranks.erase v
     let counts := ranks.eraseDups.map (fun v => (v,(ranks.filter (· == v)).length))
-    opts := opts.bind (fun (args,w) => counts.map fun (v,n) => (args ++ [v],w*n))
+    opts := opts.flatMap (fun (args,w) => counts.map fun (v,n) => (args ++ [v],w*n))
   return opts
 
 /-- Cache continuations by remaining operators and the multiset of
@@ -164,7 +164,7 @@ earlier values. Only the last step can inspect the previous driver. -/
 partial def visit (m : Machine) (remaining seen : IDs) (prev : Option (Nat × Nat)) : M Nat := do
   let finalStep := remaining.length == 1
   if !finalStep then
-    if let some z := (← get).states.find? (remaining,seen) then
+    if let some z := (← get).states.get? (remaining,seen) then
       modify fun st => { st with hits := st.hits+1 }
       return z
   charge (1+seen.length)
@@ -175,7 +175,7 @@ partial def visit (m : Machine) (remaining seen : IDs) (prev : Option (Nat × Na
     charge (1+(1+seen.length)^m.programs[i]!.inputs.size*(8+seen.length))
     for (args,w) in choices m i seen (if finalStep then prev else none) do
       let id ← execute m i args
-      generated := generated.insert id (generated.findD id 0 + w)
+      generated := generated.insert id (generated.getD id 0 + w)
     for (id,mult) in generated.toList do
       if finalStep then
         charge ((1+m.mask.log2/64)*(m.target.length+1))

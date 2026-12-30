@@ -44,7 +44,7 @@ theorem count_upd {f : Assign → Bool} {x : Nat} {b : Bool} : ∀ {V : List Nat
     count V f (upd σ x b) = count V (fun ρ => f (upd ρ x b)) σ
   | [], _, _ => rfl
   | v :: V, σ, h => by
-    have hv : x ≠ v := fun e => h (e ▸ List.mem_cons_self _ _)
+    have hv : x ≠ v := fun e => h (e ▸ List.mem_cons_self)
     have hV : x ∉ V := fun m => h (List.mem_cons_of_mem _ m)
     simp only [count, upd_comm σ hv, count_upd hV]
 
@@ -211,7 +211,7 @@ theorem twice_ok {n : Nat} {Q : Nat → Bool} {F : Cnf} {σ τ : Assign} (r : in
     obtain ⟨d, hd, e⟩ := List.mem_map.mp hc
     subst e
     obtain ⟨l, hl, e⟩ := List.any_eq_true.mp (List.all_eq_true.mp g d hd)
-    refine List.any_eq_true.mpr ⟨copyLit n Q l, List.mem_map_of_mem _ hl, ?_⟩
+    refine List.any_eq_true.mpr ⟨copyLit n Q l, List.mem_map_of_mem hl, ?_⟩
     rw [← e]
     unfold copyLit
     have hr := inRange_iff r d hd l hl
@@ -230,15 +230,15 @@ def missing (n : Nat) (Q P : Nat → Bool) : List Nat := (vars n).filter fun v =
 def equal (n v : Nat) : Cnf := [[⟨v, false⟩, ⟨n + 1 + v, true⟩], [⟨v, true⟩, ⟨n + 1 + v, false⟩]]
 
 theorem det_ok {n : Nat} {F : Cnf} {Q P : Nat → Bool} (r : inRange n F = true)
-    (h : ∀ ρ, (twice n Q F).eval ρ = true → Cnf.eval ((missing n Q P).bind (equal n)) ρ = true) : Det n F Q P := by
+    (h : ∀ ρ, (twice n Q F).eval ρ = true → Cnf.eval ((missing n Q P).flatMap (equal n)) ρ = true) : Det n F Q P := by
   intro σ τ f g a v m p
   cases q : Q v
   · have hv : v ∈ missing n Q P := List.mem_filter.mpr ⟨m, by rw [p, q]; rfl⟩
     have e := h _ (twice_ok r f g a)
     have mem : ∀ c ∈ equal n v, Clause.eval c (both n σ τ) = true := fun c hc =>
-      List.all_eq_true.mp e c (List.mem_bind.mpr ⟨v, hv, hc⟩)
-    have h1 := mem _ (List.mem_cons_self _ _)
-    have h2 := mem _ (List.mem_cons_of_mem _ (List.mem_cons_self _ _))
+      List.all_eq_true.mp e c (List.mem_flatMap.mpr ⟨v, hv, hc⟩)
+    have h1 := mem _ (List.mem_cons_self)
+    have h2 := mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))
     have e1 : both n σ τ v = σ v := if_pos (mem_vars.mp m).2
     have e2 : both n σ τ (n + 1 + v) = τ v := by rw [both, if_neg (by omega), Nat.add_sub_cancel_left]
     simp only [Clause.eval, List.any, Lit.eval, e1, e2] at h1 h2
@@ -294,10 +294,10 @@ theorem classes_mem {cls : Nat → Nat} {i : Nat} (hi : i ≠ 0) : ∀ {c : Clau
           rcases h with h | h
           · exact absurd (e ▸ h) hi
           · rw [← e]; simpa using h
-        · rw [← e]; exact List.mem_cons_self _ _
+        · rw [← e]; exact List.mem_cons_self
 
 /-- Each clause, with each of its classes flipped. -/
-def flipped (cls : Nat → Nat) (F : Cnf) : Cnf := F.bind fun c => (classes cls c []).map (flipClause cls · c)
+def flipped (cls : Nat → Nat) (F : Cnf) : Cnf := F.flatMap fun c => (classes cls c []).map (flipClause cls · c)
 
 theorem flipped_ok {cls : Nat → Nat} {F : Cnf} (h : ∀ σ, F.eval σ = true → (flipped cls F).eval σ = true) {i : Nat}
     (hi : i ≠ 0) (σ : Assign) (f : F.eval σ = true) : F.eval (flip cls i σ) = true := by
@@ -305,7 +305,7 @@ theorem flipped_ok {cls : Nat → Nat} {F : Cnf} (h : ∀ σ, F.eval σ = true �
   by_cases m : ∃ l ∈ c, cls l.var = i
   · show Clause.eval c _ = true
     rw [← flipClause_eval]
-    exact List.all_eq_true.mp (h σ f) _ (List.mem_bind.mpr ⟨c, hc, List.mem_map_of_mem (flipClause cls · c) (classes_mem hi (.inr m))⟩)
+    exact List.all_eq_true.mp (h σ f) _ (List.mem_flatMap.mpr ⟨c, hc, List.mem_map_of_mem (f := (flipClause cls · c)) (classes_mem hi (.inr m))⟩)
   · obtain ⟨l, hl, e⟩ := List.any_eq_true.mp (List.all_eq_true.mp f c hc)
     exact List.any_eq_true.mpr ⟨l, hl, by rw [lit_congr (if_neg fun e => m ⟨l, hl, e⟩)]; exact e⟩
 
@@ -333,7 +333,7 @@ theorem Flips.projCount_eq {n : Nat} {F : Cnf} {P : Nat → Bool} {cls rep : Nat
         have mem : k + 1 ∈ vars n := less.mem
         rw [less.free (fl := flip cls (cls (k + 1))) (flipped_ok h hc.2) (fun σ => if_pos rfl) (fun σ v hv hne => if_neg fun e => ?_)]
         · have : ([k + 1].filter fun v => P v && cls v != 0) = [k + 1] := by
-            have : (cls (k + 1) != 0) = true := bne_iff_ne _ _ |>.mpr hc.2
+            have : (cls (k + 1) != 0) = true := bne_iff_ne.mpr hc.2
             simp [List.filter, hc.1, this]
           rw [this, List.length_singleton, Nat.pow_succ, Nat.mul_assoc]
         · have hc0 : cls v ≠ 0 := by rw [e]; exact hc.2
@@ -358,7 +358,7 @@ theorem Flips.projCount_eq {n : Nat} {F : Cnf} {P : Nat → Bool} {cls rep : Nat
 
 def inSet (a : Array Bool) (v : Nat) : Bool := a.getD v false
 
-def ofVars (n : Nat) (vs : List Nat) : Array Bool := vs.foldl (fun a v => a.setD v true) (mkArray (n + 1) false)
+def ofVars (n : Nat) (vs : List Nat) : Array Bool := vs.foldl (fun a v => a.setIfInBounds v true) (Array.replicate (n + 1) false)
 
 /-- The first variable of `Q` that is not in `P`. -/
 def outside (n : Nat) (Q P : Nat → Bool) : Option Nat := (vars n).find? fun v => Q v && !P v
@@ -371,7 +371,7 @@ theorem outside_none {n : Nat} {Q P : Nat → Bool} (h : outside n Q P = none) :
 
 theorem change_ok {n : Nat} {F : Cnf} {small big : Nat → Bool} {k ids m} (r : inRange n F = true)
     {db : Good (fun ρ => (twice n small F).eval ρ = true)} {name}
-    (c : covers name db.1 k m ((missing n small big).bind (equal n)) ids = none) : Det n F small big :=
+    (c : covers name db.1 k m ((missing n small big).flatMap (equal n)) ids = none) : Det n F small big :=
   det_ok r fun ρ h => covers_ok (db.2 ρ h) c
 
 /-- The class of each variable. The first one of each is the one in the projection. -/
@@ -392,7 +392,7 @@ theorem wrongClass_none {n : Nat} {P : Nat → Bool} {a : Array Nat} {rep : Nat 
     · exact absurd rfl hv
   rep := fun v m p c => by
     have := List.find?_eq_none.mp h v m
-    have c' : (classOf n a v != 0) = true := bne_iff_ne _ _ |>.mpr c
+    have c' : (classOf n a v != 0) = true := bne_iff_ne.mpr c
     simpa [p, c'] using this
 
 theorem free_ok {n : Nat} {F : Cnf} {P : Nat → Bool} {a : Array Nat} {rep : Nat → Nat} {k ids m name}

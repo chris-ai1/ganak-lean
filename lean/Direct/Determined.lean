@@ -39,7 +39,7 @@ def analyze (i : Input) (fuel : Nat) (maxQueries := 64) : Option Result := do
   guard (setup < fuel)
   let shown := i.shown
   let rs ← normalize i
-  let mut active := mkArray (i.vars+1) false
+  let mut active := Array.replicate (i.vars+1) false
   for c in rs do
     for x in c do active := active.set! x.natAbs true
   let mut vs := []

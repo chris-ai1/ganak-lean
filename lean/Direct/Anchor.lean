@@ -17,7 +17,7 @@ def anchors (p : Problem) : M Anchors := do
   let order := (Array.range p.m).qsort fun a b =>
     p.adj[a]!.size > p.adj[b]!.size || (p.adj[a]!.size == p.adj[b]!.size && a < b)
   let mut chosen := #[]
-  let mut single := mkArray p.m p.exact
+  let mut single := Array.replicate p.m p.exact
   for v in order do
     if (single[v]! && !chosen.isEmpty) || p.adj[v]!.size+1 < p.q then continue
     pay (1+p.m*p.q)
@@ -36,7 +36,7 @@ abbrev Poly := HashMap Rules Nat
 def addTerm (out : Poly) (a b : Rules) (z : Nat) : M Poly := do
   pay (1+a.size+b.size)
   let key := (a ++ b).qsort (fun x y => compare x y == .lt)
-  let dst := out.insert key (out.findD key 0 + z)
+  let dst := out.insert key (out.getD key 0 + z)
   guard (dst.size ≤ 4096)
   modify fun s => {s with peakTerms := max s.peakTerms dst.size}
   return dst
@@ -72,7 +72,7 @@ def components (p : Problem) (a : Anchors) (d : Vec) (initial : Rules) :
   let mut rules := initial
   let mut factor := 1
   let all := full p.q
-  let mut seen := mkArray p.m false
+  let mut seen := Array.replicate p.m false
   let mut parts := #[]
   for i in [:p.m] do
     if d[i]! == 0 || seen[i]! then continue
@@ -113,7 +113,7 @@ partial def solve (p : Problem) (a : Anchors) (domains : Vec) : M Poly := do
 
 partial def branch (p : Problem) (a : Anchors) (d part : Vec) : M Poly := do
   let all := full p.q
-  let mut here := mkArray p.m 0
+  let mut here := Array.replicate p.m 0
   let mut pivot := part[0]!
   for v in part do
     here := here.set! v d[v]!
@@ -149,7 +149,7 @@ end
 
 def evaluate (p : Problem) : M (Nat × String) := do
   let a ← anchors p
-  let mut d := mkArray p.m (full p.q)
+  let mut d := Array.replicate p.m (full p.q)
   for j in [:p.q] do d := d.set! a.chosen[j]! (2^j)
   let terms ← solve p a d
   let mut total := 0

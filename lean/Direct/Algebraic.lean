@@ -35,7 +35,7 @@ def leaf (a : Counts) : M Nat := do
   let bits := a.full.log2+a.visible.log2+a.mass.re.natAbs.log2+a.mass.im.natAbs.log2+4
   charge (1+bits/64)
   let s ← get
-  if let some id := s.constants.find? k then return id
+  if let some id := s.constants.get? k then return id
   let id := s.nodes.size
   guard (id < 400000 && s.bits+bits ≤ 100000000)
   set { s with nodes := s.nodes.push (.leaf a), constants := s.constants.insert k id, bits := s.bits+bits }
@@ -45,7 +45,7 @@ def fork (v l h : Nat) : M Nat := do
   charge 1
   if l == h then return l
   let s ← get
-  if let some id := s.unique.find? (v,l,h) then
+  if let some id := s.unique.get? (v,l,h) then
     set { s with reuse := s.reuse+1 }
     return id
   let id := s.nodes.size
@@ -76,7 +76,7 @@ partial def combine (op x y depth : Nat) : M Nat := do
     if a == 1 then return b
   if a == 0 && op == 1 then return b
   let key := (op,a,b)
-  if let some id := (← get).memo.find? key then
+  if let some id := (← get).memo.get? key then
     modify fun s => { s with hits := s.hits+1 }
     return id
   let u := (← get).nodes[a]!
@@ -114,7 +114,7 @@ def contract (cfg : Config) (v k : Nat) (bucket : List Nat) : M Nat := do
 def evaluate (cfg : Config) (rank seq : Array Nat) (rs : Rows) : M Counts := do
   let _ ← leaf zero
   let _ ← leaf one
-  let mut buckets := mkArray seq.size ([] : List Nat)
+  let mut buckets := Array.replicate seq.size ([] : List Nat)
   for row in rs do
     let id ← clause rank row
     if id == 0 then return zero
@@ -141,7 +141,7 @@ def measure (i : Input) (fuel : Nat) : Option (Answer × String × Nat) := do
   let cfg : Config := ⟨i.shown,i.weights⟩
   let cap := (fuel-base)/3
   let plan := Order.eliminate i.vars rs cap
-  let order := plan.getD ⟨#[],mkArray (i.vars+1) #[],0,0⟩
+  let order := plan.getD ⟨#[],Array.replicate (i.vars+1) #[],0,0⟩
   let (rank,seq) ← Tables.sequence i cfg order
   let (z,s) ← (evaluate cfg rank seq rs).run { left := fuel-base-cap+order.left }
   let a : Answer := match i.weights with

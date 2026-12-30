@@ -9,7 +9,7 @@ private def plain (n : Nat) (rs : Search.Rows) : Input :=
 private def joint (n : Nat) (rs : Search.Rows) (s : Nat) : IO Nat := do
   let i := make n rs s
   let some b := Cofactors.discover i budget | throw <| IO.userError s!"backbone declined {s}"
-  let mut common := ((List.range n).map (fun v => Int.ofNat (v+1))).bind fun x => [x,-x]
+  let mut common := ((List.range n).map (fun v => Int.ofNat (v+1))).flatMap fun x => [x,-x]
   let mut unsat := true
   for a in [:2^n] do
     if sat rs a then

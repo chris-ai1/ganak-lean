@@ -81,16 +81,16 @@ def clean (xs : List Int) : Option (List Int) := do
 shared by multiple uses is expanded in one pass. -/
 def round (cfg : Config) (rows : Rows) : Rows × List Nat := Id.run do
   let cs := rows.foldl Array.push #[]
-  let mut roles := mkArray cs.size Role.available
+  let mut roles := Array.replicate cs.size Role.available
   let mut positive : HashMap Nat Nat := {}
   for c in rows do
     for x in c do
-      if x > 0 then positive := positive.insert x.natAbs (positive.findD x.natAbs 0+1)
+      if x > 0 then positive := positive.insert x.natAbs (positive.getD x.natAbs 0+1)
   let mut gates : HashMap Nat Gate := {}
   for (v,ids) in (incidence rows).toList do
     if ids.length != 4 then continue
     for d in ids do
-      let some g := candidate cs roles v ids d (positive.findD v 0) | continue
+      let some g := candidate cs roles v ids d (positive.getD v 0) | continue
       if inProj cfg.shown v then
         if !inProj cfg.shown g.a.natAbs || !inProj cfg.shown g.b.natAbs then continue
         if let some w := cfg.weights then
@@ -108,7 +108,7 @@ def round (cfg : Config) (rows : Rows) : Rows × List Nat := Id.run do
       continue
     let mut xs := #[]
     for x in cs[j]! do
-      match gates.find? x.natAbs with
+      match gates.get? x.natAbs with
       | none => xs := xs.push x
       | some g => xs := (xs.push g.a).push g.b
     if let some c := clean xs.toList then out := out.push c
@@ -121,7 +121,7 @@ structure Plan where
   rounds : Nat
 
 def pack (i : Input) (rows : Rows) (gone : HashMap Nat Unit) : Input := Id.run do
-  let mut ids := mkArray (i.vars+1) 0
+  let mut ids := Array.replicate (i.vars+1) 0
   let mut shown := #[]
   let mut num : Array (Gauss × Gauss) := #[(.one,.one)]
   let mut den : Array Nat := #[1]

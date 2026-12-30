@@ -25,7 +25,7 @@ def mergePairs {α : Type} (le : α → α → Bool) (acc : List (List α)) : Li
 def mergeRounds {α : Type} (le : α → α → Bool) : Nat → List (List α) → List α
   | _, [] => []
   | _, [a] => a
-  | 0, l => l.join
+  | 0, l => l.flatten
   | n + 1, l => mergeRounds le n (mergePairs le [] l)
 
 def sortBy {α : Type} (le : α → α → Bool) : List α → List α
@@ -46,12 +46,14 @@ def foldBy {α : Type} (op : Bool → Bool → Bool) (e : Bool) (μ : α → Boo
 section
 variable {α : Type} {op : Bool → Bool → Bool} {e : Bool} (C : Comm op e) {μ : α → Bool} {le : α → α → Bool}
 
+include C in
 theorem foldBy_append : ∀ v w : List α, foldBy op e μ (v ++ w) = op (foldBy op e μ v) (foldBy op e μ w)
   | [], w => (C.unit _).symm
   | x :: v, w => by
     show op _ (foldBy op e μ (v ++ w)) = op (op _ _) _
     rw [foldBy_append v w, C.assoc]
 
+include C in
 theorem foldBy_reverse : ∀ v : List α, foldBy op e μ v.reverse = foldBy op e μ v
   | [] => rfl
   | x :: v => by
@@ -59,6 +61,7 @@ theorem foldBy_reverse : ∀ v : List α, foldBy op e μ v.reverse = foldBy op e
     show op (op _ e) _ = op _ _
     rw [C.comm _ e, C.unit]
 
+include C in
 theorem foldBy_merge (acc v w : List α) :
     foldBy op e μ (mergeBy le acc v w) = op (foldBy op e μ acc) (op (foldBy op e μ v) (foldBy op e μ w)) := by
   induction acc, v, w using mergeBy.induct (le := le) with
@@ -81,36 +84,39 @@ theorem foldBy_merge (acc v w : List α) :
     show op (op (μ y) _) (op _ _) = op _ (op _ (op (μ y) _))
     rw [C.comm (μ y), C.assoc, ← C.assoc (μ y), C.comm (μ y), C.assoc]
 
+include C in
 theorem foldBy_pairs : ∀ (l acc : List (List α)),
-    foldBy op e μ (mergePairs le acc l).join = op (foldBy op e μ acc.join) (foldBy op e μ l.join)
+    foldBy op e μ (mergePairs le acc l).flatten = op (foldBy op e μ acc.flatten) (foldBy op e μ l.flatten)
   | a :: b :: l, acc => by
     unfold mergePairs
     rw [foldBy_pairs l]
-    simp only [List.join_cons, foldBy_append C, foldBy_merge C]
+    simp only [List.flatten_cons, foldBy_append C, foldBy_merge C]
     show op (op (op e _) _) _ = _
-    rw [C.unit, C.comm _ (foldBy op e μ acc.join), C.assoc, C.assoc]
+    rw [C.unit, C.comm _ (foldBy op e μ acc.flatten), C.assoc, C.assoc]
   | [a], acc => by
-    simp only [mergePairs, List.join_cons, List.join_nil, List.append_nil, foldBy_append C]
+    simp only [mergePairs, List.flatten_cons, List.flatten_nil, List.append_nil, foldBy_append C]
     exact C.comm _ _
   | [], acc => by
     show _ = op _ e
     rw [C.comm _ e, C.unit]; rfl
 
+include C in
 theorem foldBy_rounds : ∀ (n : Nat) (l : List (List α)),
-    foldBy op e μ (mergeRounds le n l) = foldBy op e μ l.join
+    foldBy op e μ (mergeRounds le n l) = foldBy op e μ l.flatten
   | n, [] => by cases n <;> rfl
-  | n, [a] => by cases n <;> simp only [mergeRounds, List.join_cons, List.join_nil, List.append_nil]
+  | n, [a] => by cases n <;> simp only [mergeRounds, List.flatten_cons, List.flatten_nil, List.append_nil]
   | 0, a :: b :: l => by unfold mergeRounds; rfl
   | n + 1, a :: b :: l => by
     unfold mergeRounds
     rw [foldBy_rounds n, foldBy_pairs C]
     exact C.unit _
 
+include C in
 theorem foldBy_sort (l : List α) : foldBy op e μ (sortBy le l) = foldBy op e μ l := by
-  have single : ∀ l : List α, (l.map fun a => [a]).join = l := fun l => by
+  have single : ∀ l : List α, (l.map fun a => [a]).flatten = l := fun l => by
     induction l with
     | nil => rfl
-    | cons a l ih => show a :: (l.map fun a => [a]).join = _; rw [ih]
+    | cons a l ih => show a :: (l.map fun a => [a]).flatten = _; rw [ih]
   unfold sortBy
   split
   · rfl
@@ -140,7 +146,7 @@ abbrev Ren := Array (Nat × Bool)
 def Ren.at (r : Ren) (v : Nat) : Nat × Bool := r.getD v (v, false)
 
 def Ren.ofPairs (n : Nat) (l : List (Nat × Nat × Bool)) : Ren :=
-  l.foldl (fun r p => r.setD p.1 p.2) (Array.ofFn (n := n) fun v => (v.val, false))
+  l.foldl (fun r p => r.setIfInBounds p.1 p.2) (Array.ofFn (n := n) fun v => (v.val, false))
 
 /-- The assignment before the renaming, of one after it. -/
 def Ren.pull (r : Ren) (σ : Assign) : Assign := fun v => xor (σ (r.at v).1) (r.at v).2
@@ -274,22 +280,22 @@ structure Vars where
 
 def Vars.of (V : List Nat) : Vars :=
   let n := V.foldl max 0 + 1
-  ⟨ofList V, (V.foldl (fun (p : Array Nat × Nat) v => (p.1.setD v p.2, p.2 + 1)) (mkArray n 0, 0)).1⟩
+  ⟨ofList V, (V.foldl (fun (p : Array Nat × Nat) v => (p.1.setIfInBounds v p.2, p.2 + 1)) (Array.replicate n 0, 0)).1⟩
 
 def Vars.has (a : Vars) (v : Nat) : Bool := a.list.getD (a.pos.getD v 0) (v + 1) == v
 
 /-- Renaming permutes the variables `V`, of which `a` is the table. -/
 def Ren.permutes (r : Ren) (a : Vars) (V : List Nat) : Bool :=
-  let inv := V.foldl (fun (t : Array Nat) v => t.setD (r.at v).1 v) (mkArray a.pos.size 0)
+  let inv := V.foldl (fun (t : Array Nat) v => t.setIfInBounds (r.at v).1 v) (Array.replicate a.pos.size 0)
   V.all fun v => a.has (r.at v).1 && inv.getD (r.at v).1 0 == v
 
 theorem toArray_mem {α : Type} {l : List α} {i : Nat} {a : α} (h : (ofList l)[i]? = some a) : a ∈ l := by
-  rw [ofList_eq, Array.getElem?_eq_data_get?] at h
-  exact List.get?_mem h
+  rw [ofList_eq, ← Array.getElem?_toList] at h
+  exact List.mem_of_getElem? h
 
 theorem Vars.has_mem {V : List Nat} {v : Nat} (h : (Vars.of V).has v = true) : v ∈ V := by
   unfold Vars.has at h
-  rw [Array.getD_eq_get?] at h
+  rw [Array.getD_eq_getD_getElem?] at h
   cases e : (Vars.of V).list[(Vars.of V).pos.getD v 0]? with
   | none =>
     rw [e] at h
@@ -311,7 +317,7 @@ theorem perm_of_subset : ∀ {A B : List Nat}, Fresh A → Fresh B → (∀ a �
   | [], [], _, _, _, _ => .nil
   | [], _ :: _, _, _, _, h => by cases h
   | a :: A, B, fa, fb, s, l => by
-    have p := perm_front fb (s a (List.mem_cons_self _ _))
+    have p := perm_front fb (s a (List.mem_cons_self))
     have pl := p.length
     refine .trans (.cons a (perm_of_subset fa.2 (fb.filter _) (fun x hx => ?_) ?_)) (Perm.symm' p)
     · have : x ≠ a := fun e => fa.1 (e ▸ hx)
@@ -330,7 +336,7 @@ theorem Fresh.map {g : Nat → Nat} : ∀ {V : List Nat}, Fresh V → (∀ v ∈
   | v :: V, h, inj => by
     refine ⟨fun m => ?_, h.2.map fun a ha b hb => inj a (List.mem_cons_of_mem _ ha) b (List.mem_cons_of_mem _ hb)⟩
     obtain ⟨w, hw, e⟩ := List.mem_map.mp m
-    exact h.1 (inj w (List.mem_cons_of_mem _ hw) v (List.mem_cons_self _ _) e ▸ hw)
+    exact h.1 (inj w (List.mem_cons_of_mem _ hw) v (List.mem_cons_self) e ▸ hw)
 
 theorem Ren.permutes_ok {r : Ren} {V : List Nat} (h : r.permutes (.of V) V = true) (hf : Fresh V) :
     (∀ v ∈ V, ∀ w ∈ V, (r.at v).1 = (r.at w).1 → v = w) ∧ Perm (V.map fun v => (r.at v).1) V := by
@@ -338,7 +344,7 @@ theorem Ren.permutes_ok {r : Ren} {V : List Nat} (h : r.permutes (.of V) V = tru
   simp only [List.all_eq_true, Bool.and_eq_true, beq_iff_eq] at h
   have inj : ∀ v ∈ V, ∀ w ∈ V, (r.at v).1 = (r.at w).1 → v = w := fun v hv w hw e => by
     rw [← (h v hv).2, ← (h w hw).2, e]
-  refine ⟨inj, perm_of_subset (hf.map inj) hf (fun a ha => ?_) (List.length_map _ _)⟩
+  refine ⟨inj, perm_of_subset (hf.map inj) hf (fun a ha => ?_) (List.length_map _)⟩
   obtain ⟨v, hv, e⟩ := List.mem_map.mp ha
   exact e ▸ Vars.has_mem (h v hv).1
 
@@ -352,7 +358,7 @@ theorem count_pull {r : Ren} {F : Assign → Bool} {U : List Nat} (hd : DepOn F 
       count_irrel hd V _ _ fun w hw _ => by
         by_cases e : w = v
         · subst e; simp [Ren.pull, upd]
-        · have : (r.at w).1 ≠ (r.at v).1 := fun h => e (inj w hw v (hV v (List.mem_cons_self _ _)) h)
+        · have : (r.at w).1 ≠ (r.at v).1 := fun h => e (inj w hw v (hV v (List.mem_cons_self)) h)
           simp only [Ren.pull, upd, if_neg e, if_neg this]
     simp only [List.map_cons, count]
     rw [ih, ih, key, key]
@@ -511,7 +517,7 @@ theorem orbitCases_ok {V : List Nat} {R : List Con} {A : Array Con} {S : Array R
       · rename_i ht
         rw [Bool.and_eq_true] at ht
         have e : c.form.canon = f.ren r := eq_of_beq ht.1
-        obtain ⟨hv, hk⟩ := h1 f (List.getElem?_mem hc)
+        obtain ⟨hv, hk⟩ := h1 f (List.mem_of_getElem? hc)
         obtain ⟨hp, hkeep⟩ := hS hr
         have ho' : Over V ([f] :: R) := fun d hd g hg v m => by
           cases List.mem_cons.mp hd with
@@ -580,7 +586,7 @@ where
           rw [Bool.and_eq_true] at ht
           refine orbitCases_vars hS h fun g hg => ?_
           cases List.mem_cons.mp hg with
-          | inl e => exact e ▸ ren_vars (hS hr) (eq_of_beq ht.1) (h1 f (List.getElem?_mem hc))
+          | inl e => exact e ▸ ren_vars (hS hr) (eq_of_beq ht.1) (h1 f (List.mem_of_getElem? hc))
           | inr hg => exact h1 g hg
         · cases h
       · cases h
@@ -844,7 +850,7 @@ theorem pattern_over {V : List Nat} {R : List Con} (ho : Over V R) : ∀ {fs : L
       subst e
       have := List.mem_singleton.mp hg
       subst this
-      refine h f (List.mem_cons_self _ _) v ?_
+      refine h f (List.mem_cons_self) v ?_
       cases b <;> exact m
     | inr hd => exact pattern_over ho (fun f m => h f (List.mem_cons_of_mem _ m)) d hd g hg v m
 
@@ -985,7 +991,7 @@ def Rule.run (V : List Nat) : Rule → List Con → Option Nat
   | .binom o, R => o.run V R fun _ R => some (SymmetryTest.leaf V R)
 
 def swap (l : List (Nat × Nat)) : List (Nat × Nat × Bool) :=
-  l.bind fun p => [(p.1, p.2, false), (p.2, p.1, false)]
+  l.flatMap fun p => [(p.1, p.2, false), (p.2, p.1, false)]
 
 def vars (n : Nat) : List Nat := (List.range n).map (· + 1)
 
@@ -994,8 +1000,8 @@ def vars (n : Nat) : List Nat := (List.range n).map (· + 1)
 def coloring (n : Nat) (edges : List (Nat × Nat)) : List Con :=
   let x := fun v c => Int.ofNat (3 * v + c + 1)
   let con := fun (l : List Int) => l.map lit
-  (List.range n).bind (fun v => [con [x v 0, x v 1, x v 2], con [-x v 0, -x v 1], con [-x v 0, -x v 2], con [-x v 1, -x v 2]])
-    ++ edges.bind fun e => (List.range 3).map fun c => con [-x e.1 c, -x e.2 c]
+  (List.range n).flatMap (fun v => [con [x v 0, x v 1, x v 2], con [-x v 0, -x v 1], con [-x v 0, -x v 2], con [-x v 1, -x v 2]])
+    ++ edges.flatMap fun e => (List.range 3).map fun c => con [-x e.1 c, -x e.2 c]
 
 def triangle := coloring 3 [(0, 1), (0, 2), (1, 2)]
 def c01 := swap [(1, 2), (4, 5), (7, 8)]

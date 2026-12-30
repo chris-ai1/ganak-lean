@@ -64,7 +64,7 @@ def thresholdProfiles (cfg : Config) (net : Network) : M (Profiles × Nat) := do
         if rejected then continue
         let a := product z (literal cfg net.visible[i]! bit)
         let k := key.toList
-        next := next.insert k (branches true (next.findD k zero) a)
+        next := next.insert k (branches true (next.getD k zero) a)
         guard (next.size ≤ 150000)
     states := next
     peak := max peak states.size
@@ -74,7 +74,7 @@ def thresholdProfiles (cfg : Config) (net : Network) : M (Profiles × Nat) := do
     let mut mask := 0
     for j in [:tests.size] do
       if digits[j]! != 0 then mask := mask + 2^j
-    result := result.insert mask (branches true (result.findD mask zero) z)
+    result := result.insert mask (branches true (result.getD mask zero) z)
   return (result,peak)
 
 /-- Return exact binomial volumes before starting the packed sweeps. -/
@@ -164,7 +164,7 @@ def batch (cfg : Config) (net : Network) (ball : Ball) (words : Array Nat)
     if let some w := cfg.weights then
       for j in [:net.visible.size] do
         price := price*w.weights net.visible[j]! (words[k]!.testBit j)
-    result := result.insert profile (branches true (result.findD profile zero) ⟨1,1,price⟩)
+    result := result.insert profile (branches true (result.getD profile zero) ⟨1,1,price⟩)
     guard (result.size ≤ 65536)
   return result
 

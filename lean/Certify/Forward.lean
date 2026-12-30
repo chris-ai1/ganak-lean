@@ -36,7 +36,7 @@ def lookup (db : Db) : List Nat → Option (List Clause)
 
 def remove (db : Db) : List Nat → Db
   | [] => db
-  | i :: is => remove (if h : i < db.size then db.set ⟨i, h⟩ none else db) is
+  | i :: is => remove (if h : i < db.size then db.set i none h else db) is
 
 /-- Node `i` is variable `n + 1 + i`. -/
 def ext (n : Nat) (S : Sem) (σ : Assign) : Assign :=
@@ -86,7 +86,7 @@ def DbOk (τ : Assign) (db : Db) : Prop := ∀ (i : Nat) (c : Clause), db[i]? = 
 theorem push_ok {τ db} (h : DbOk τ db) {o : Option Clause}
     (ho : ∀ c, o = some c → Clause.eval c τ = true) : DbOk τ (db.push o) := by
   intro i c hi
-  rw [Array.get?_push] at hi
+  rw [Array.getElem?_push] at hi
   by_cases hk : i = db.size
   · rw [if_pos hk] at hi; exact ho c (Option.some.inj hi)
   · rw [if_neg hk] at hi; exact h i c hi
@@ -127,9 +127,9 @@ theorem remove_ok {τ} : ∀ (ids : List Nat) {db : Db}, DbOk τ db → DbOk τ 
       intro j c hj
       by_cases e : i = j
       · subst e
-        rw [Array.getElem?_set_eq] at hj
+        rw [Array.getElem?_set_self] at hj
         cases hj
-      · rw [Array.getElem?_set_ne db ⟨i, hi⟩ none e] at hj
+      · rw [Array.getElem?_set_ne hi e] at hj
         exact h j c hj
     · exact h
 
@@ -137,7 +137,7 @@ theorem exists_of_all_false {α} {p : α → Bool} : ∀ {l : List α}, l.all p 
   | [], h => by cases h
   | x :: l, h => by
     cases hx : p x
-    · exact ⟨x, List.mem_cons_self _ _, hx⟩
+    · exact ⟨x, List.mem_cons_self, hx⟩
     · simp only [List.all_cons, hx, Bool.true_and] at h
       obtain ⟨y, hy, hyp⟩ := exists_of_all_false h
       exact ⟨y, List.mem_cons_of_mem _ hy, hyp⟩
@@ -146,7 +146,7 @@ theorem mem_of_get {α} : ∀ {l : List α} {i : Nat} {x : α}, l[i]? = some x �
   | [], _, x, h => by simp at h
   | y :: l, 0, x, h => by
     have : y = x := by simpa using h
-    exact this ▸ List.mem_cons_self _ _
+    exact this ▸ List.mem_cons_self
   | y :: l, i + 1, x, h => List.mem_cons_of_mem _ (mem_of_get (by simpa using h))
 
 theorem ext_node (n : Nat) (S : Sem) (σ : Assign) (i : Nat) : ext n S σ (n + 1 + i) = S i σ := by
@@ -164,7 +164,7 @@ theorem define_ok {n : Nat} {S : Sem} {σ : Assign} {i : Nat} {nd : Node} {a : A
     have key : ∀ l, negItem n x = some l → l.eval (ext n S σ) = true →
         Clause.eval (⟨n + 1 + i, true⟩ :: a.filterMap (negItem n)) (ext n S σ) = true :=
       fun l hl e => Clause.eval_of_mem
-        (List.mem_cons_of_mem _ ((List.mem_filterMap _ _).mpr ⟨x, hx, hl⟩)) e
+        (List.mem_cons_of_mem _ (List.mem_filterMap.mpr ⟨x, hx, hl⟩)) e
     cases x with
     | free v => cases hxe
     | node j =>
@@ -177,7 +177,7 @@ theorem define_ok {n : Nat} {S : Sem} {σ : Assign} {i : Nat} {nd : Node} {a : A
       have : l.eval (ext n S σ) = l.eval σ := by simp only [Lit.eval, ext, if_pos hv]
       have hxe : l.eval σ = false := hxe
       rw [Lit.eval_neg, this, hxe]; rfl
-  · refine Clause.eval_of_mem (List.mem_cons_self _ _) ?_
+  · refine Clause.eval_of_mem (List.mem_cons_self) ?_
     have : Node.eval S σ nd = true := List.any_eq_true.mpr ⟨a, ha, he⟩
     simp only [Lit.eval, ext_node, hs, this]; rfl
 
@@ -227,7 +227,7 @@ theorem runSteps_ok {n : Nat} {nodes : Array Node} {root : Option Nat} {S : Sem}
       · cases e
       · rename_i db' hi
         refine runSteps_ok hs hr (insert_ok h ?_ hi) e
-        refine Clause.eval_of_mem (List.mem_cons_self _ _) ?_
+        refine Clause.eval_of_mem (List.mem_cons_self) ?_
         simp only [Lit.eval, ext_node, hr r rfl]; rfl
   | .delete ids :: ss, db, m, h, e => by
     unfold runSteps at e
